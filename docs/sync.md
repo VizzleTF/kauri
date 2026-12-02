@@ -141,9 +141,11 @@ The fields of each kind:
 | `folder` | `title`, `enabled`, `order` |
 | `snippet` | `folder` (record ID), `title`, `content`, `enabled`, `order` |
 | `clip` | `types` (list), `title`, `text`, `assets` (list of `{"type", "blob", "size"}`), `created` and `lastUsed` (Unix seconds) |
-| `settings` | Settings that make sense on every device: history limit, menu numbering, folder size. Shortcuts, excluded apps and per-device hot keys never sync |
+| `settings` | One record per chain, local ID `settings`. One field per setting that makes sense on every device, named after the Windows `AppSettings` property in camelCase: `maximumHistoryCount`, `inlineMenuItemLimit`, `folderMenuItemLimit`, `maximumMenuItemTitleLength`, `marksMenuItemsWithNumbers`, `startsMenuItemTitlesAtZero`, `addsNumericKeyEquivalents`, `showsSnippetsAboveHistory`, `showsIconsInMenu`, `showsToolTipsOnMenuItems`, `maximumToolTipLength`, `showsImagesInMenu`, `thumbnailWidth`, `thumbnailHeight`, `showsColorPreviewInMenu`, `showsClearHistoryMenuItem`, `showsClearHistoryAlert`, `reordersClipsAfterPasting`, `allowsDuplicateHistory`, `overwritesDuplicateHistory`, and `syncsHistory` (the clipboard history switch). Shortcuts, excluded apps and other per-device settings never sync |
 
 Clients MUST keep fields they don't know and write them back unchanged.
+
+A client records a setting that still has its default value only once the `settings` record has that field. A device that joins with untouched settings so takes the settings of the chain instead of resetting them.
 
 ```
 body = seal(DK_epoch, pad(json), chain_id || record id || u32(epoch))
@@ -155,7 +157,7 @@ body = seal(DK_epoch, pad(json), chain_id || record id || u32(epoch))
 
 ### 4.4 Blobs
 
-Clip images and file contents are blobs, uploaded before the record that names them. The Windows and macOS clients do not upload blobs yet, so images, files and the `settings` kind do not sync.
+Clip images and file contents are blobs, uploaded before the record that names them. The Windows and macOS clients do not upload blobs yet, so images and files do not sync.
 
 ```
 blob = seal(DK_epoch, pad64(content), chain_id || blob id || u32(epoch))
@@ -345,7 +347,7 @@ A device that leaves on its own (Turn Off Sync) removes itself with `DELETE /v1/
 
 ## 10. Rules for the clients
 
-- Snippets and folders sync once sync is on. Clipboard history syncs only if you turn it on.
+- Snippets, folders and the shared settings (§4.2) sync once sync is on. Clipboard history syncs only if you turn it on; the switch is a shared setting, so turning it on or off on one device does so on all of them.
 - A clip is never stored or synced if:
   - its source marks it as confidential (`ExcludeClipboardContentFromMonitorProcessing`, or `CanIncludeInClipboardHistory` = 0, on Windows; `org.nspasteboard.ConcealedType` on macOS);
   - it comes from an excluded app.

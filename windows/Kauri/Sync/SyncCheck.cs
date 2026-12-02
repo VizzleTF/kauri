@@ -149,6 +149,18 @@ public static class SyncCheck
             Check(spec.Fields["title"].Hlc == new Hlc(1762600000000, 2, "dev") && spec.Str("title") == "T", "parses the spec's body");
             Check(!spec.Set("title", "T", () => Hl(99)) && spec.Set("title", "U", () => Hl(99)), "only real changes get a new clock");
 
+            JsonNode N(object v) => JsonValue.Create(v)!;
+            Check(SyncSettings.Change(N(30), null, N(30)) == null, "a default setting does not override a missing field");
+            Check(SyncSettings.Change(N(50), null, N(30))?.ToJsonString() == "50", "a changed setting is recorded");
+            Check(SyncSettings.Change(N(30), N(50), N(30))?.ToJsonString() == "30", "a setting changed back to its default is recorded");
+            Check(SyncSettings.Change(N(50), JsonNode.Parse("50")!, N(30)) == null, "a recorded setting is not recorded again");
+            var defaults = new Kauri.Core.AppSettings();
+            foreach (var e in SyncSettings.Entries)
+            {
+                var prop = typeof(Kauri.Core.AppSettings).GetProperty(char.ToUpperInvariant(e.Field[0]) + e.Field[1..]);
+                Check(prop != null && e.Get(defaults).ToJsonString() == e.Default.ToJsonString(), "setting " + e.Field + " names a property and its default");
+            }
+
             var clock = new HlcClock();
             var t1 = clock.Tick("A", DateTimeOffset.FromUnixTimeSeconds(100));
             var t2 = clock.Tick("A", DateTimeOffset.FromUnixTimeSeconds(99));

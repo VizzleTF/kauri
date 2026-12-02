@@ -32,7 +32,7 @@ public sealed class SyncEngine
     public event Action? Removed;
 
     public const int HistoryCap = 500;
-    static readonly string[] Kinds = ["folder", "snippet", "clip"];
+    static readonly string[] Kinds = ["folder", "snippet", "clip", "settings"];
 
     SyncSecrets? _secrets;
     KauriChain? _chain;
@@ -81,6 +81,7 @@ public sealed class SyncEngine
             Database.Shared.SnippetsChanged += Touch;
             Database.Shared.HistoriesChanged += () => { if (State.SyncsHistory) Touch(); };
             Database.Shared.HistoryDeleted += id => _deletedHistory.Add(id);
+            AppSettings.Changed += _ => Touch();
         }
         _secrets = SyncSecrets.Load();
         if (!State.Enabled || _secrets == null) { SetStatus(SyncStatus.Off); return; }
@@ -229,6 +230,8 @@ public sealed class SyncEngine
     {
         State.SyncsHistory = on;
         State.Save();
+        // clips pulled while history was off are written now
+        if (on) ApplyAll();
         _ = Sync(pull: false);
     }
 
@@ -539,6 +542,7 @@ public sealed class SyncEngine
     static string? LocalId(RecordBody body) => body.Kind switch
     {
         "clip" => body.Str("text") is string t ? TextHash(t) : null,
+        "settings" => SyncSettings.LocalId,
         _ => body.Extra.TryGetValue("u", out var u) && u is JsonValue v && v.TryGetValue(out string? s) && Guid.TryParse(s, out var g) ? g.ToString() : null,
     };
 
@@ -597,7 +601,7 @@ public sealed class SyncEngine
             if (byLocal.TryGetValue($"{kind}:{local}", out var id) && State.Records.TryGetValue(id, out var r)) return (id, RecordBody.Parse(r.Body));
             id = KauriCrypto.B64(_chain.RecordId(kind, local));
             var body = new RecordBody(kind);
-            if (kind != "clip") body.Extra["u"] = local;
+            if (kind is "folder" or "snippet") body.Extra["u"] = local;
             State.Records[id] = new SyncedRecord { Kind = kind, Local = local, Body = body.ToJson() };
             byLocal[$"{kind}:{local}"] = id;
             return (id, body);
@@ -642,6 +646,7 @@ public sealed class SyncEngine
             }
         }
 
+        present.Add(ScanSettings(Record, Save));
         if (State.SyncsHistory) present.UnionWith(ScanHistory(Record, Save));
 
         // Local items that are gone were deleted.
@@ -669,6 +674,18 @@ public sealed class SyncEngine
             r.Dirty = true;
         }
         _deletedHistory.Clear();
+    }
+
+    string ScanSettings(Func<string, string, (string Id, RecordBody Body)> record, Action<string, RecordBody, bool> save)
+    {
+        var (id, body) = record("settings", SyncSettings.LocalId);
+        bool changed = false;
+        foreach (var e in SyncSettings.Entries)
+            if (SyncSettings.Change(e.Get(AppSettings.Shared), body[e.Field], e.Default) is JsonNode v) changed |= body.Set(e.Field, v, Tick);
+        if (SyncSettings.Change(JsonValue.Create(State.SyncsHistory), body[SyncSettings.HistoryField], JsonValue.Create(false)) is JsonNode h)
+            changed |= body.Set(SyncSettings.HistoryField, h, Tick);
+        save(id, body, changed);
+        return id;
     }
 
     HashSet<string> ScanHistory(Func<string, string, (string Id, RecordBody Body)> record, Action<string, RecordBody, bool> save)
@@ -723,6 +740,7 @@ public sealed class SyncEngine
                 case "folder" when Guid.TryParse(r.Local, out var g): folders.Add((g, rid, body)); break;
                 case "snippet" when Guid.TryParse(r.Local, out var g): snippets.Add((g, rid, body)); break;
                 case "clip": clips.Add((rid, body)); break;
+                case "settings": ApplySettings(body); break;
             }
         }
         static (string, string) Key((Guid Id, string Rid, RecordBody Body) x) => (x.Body.Str("order") ?? "", x.Rid);
@@ -758,6 +776,14 @@ public sealed class SyncEngine
         var deadFolders = folders.Where(f => f.Body.IsDeleted).Select(f => { State.Records[f.Rid].Materialized = false; return f.Id; }).ToList();
         Database.Shared.ApplySync(outFolders, outSnippets, deadSnippets, deadFolders);
         if (State.SyncsHistory) ApplyClips(clips);
+    }
+
+    void ApplySettings(RecordBody body)
+    {
+        var changed = SyncSettings.Entries.Where(e => body[e.Field] is JsonNode v && v.ToJsonString() != e.Get(AppSettings.Shared).ToJsonString()).ToList();
+        // field names are the property names in camelCase; listeners match on the property name
+        foreach (var e in changed) AppSettings.Update(char.ToUpperInvariant(e.Field[0]) + e.Field[1..], s => e.Set(s, body[e.Field]!));
+        if (body.Bool(SyncSettings.HistoryField) is bool on && on != State.SyncsHistory) State.SyncsHistory = on;
     }
 
     void ApplyClips(List<(string Rid, RecordBody Body)> clips)
