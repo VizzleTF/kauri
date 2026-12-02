@@ -68,7 +68,7 @@ final class KauriSync: ObservableObject {
     private var retry: Task<Void, Never>?
 
     static let historyCap = 500
-    private static let kinds = ["folder", "snippet", "clip"]
+    private static let kinds = ["folder", "snippet", "clip", "settings"]
 
     private init() {}
 
@@ -140,6 +140,10 @@ final class KauriSync: ObservableObject {
                 guard self?.state.syncsHistory == true else { return }
                 Task { await self?.sync(pull: false) }
             }
+            .store(in: &observers)
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .debounce(for: .seconds(2), scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in Task { await self?.sync(pull: false) } }
             .store(in: &observers)
         NotificationCenter.default.publisher(for: .kauriHistoryDeleted)
             .compactMap { $0.object as? String }
@@ -276,6 +280,8 @@ final class KauriSync: ObservableObject {
     func setSyncsHistory(_ on: Bool) {
         state.syncsHistory = on
         state.save()
+        // clips pulled while history was off are written now
+        if on { applyAll() }
         Task { await sync(pull: false) }
     }
 
@@ -605,6 +611,8 @@ final class KauriSync: ObservableObject {
         switch body.kind {
         case "clip":
             body["text"]?.string.map { Kauri.sha256(Data($0.utf8)).hexString }
+        case "settings":
+            SyncSettings.localID
         default:
             body.extra["u"]?.string.flatMap { UUID(uuidString: $0) }.map { $0.uuidString.lowercased() }
         }
@@ -669,7 +677,7 @@ final class KauriSync: ObservableObject {
             }
             let id = Kauri.b64(chain.recordID(kind: kind, localUUID: local))
             var body = RecordBody(kind: kind)
-            if kind != "clip" { body.extra["u"] = .string(local) }
+            if kind == "folder" || kind == "snippet" { body.extra["u"] = .string(local) }
             state.records[id] = SyncedRecord(kind: kind, local: local, body: (try? body.json()) ?? Data())
             byLocal["\(kind):\(local)"] = id
             return (id, body)
@@ -716,6 +724,7 @@ final class KauriSync: ObservableObject {
             }
         }
 
+        present.insert(scanSettings(record: record, save: save))
         if state.syncsHistory { present.formUnion(scanHistory(record: record, save: save)) }
 
         // Local items that are gone were deleted.
@@ -739,6 +748,22 @@ final class KauriSync: ObservableObject {
             save(id, body, changed: true)
         }
         deletedHistory.removeAll()
+    }
+
+    private func scanSettings(record: (String, String) -> (String, RecordBody), save: (String, RecordBody, Bool) -> Void) -> String {
+        var (id, body) = record("settings", SyncSettings.localID)
+        var changed = false
+        for entry in SyncSettings.entries {
+            let local = SyncSettings.value(of: entry, in: .standard)
+            if let v = SyncSettings.change(local: local, recorded: body[entry.field], defaultValue: entry.defaultValue) {
+                changed = body.set(entry.field, v, at: tick) || changed
+            }
+        }
+        if let v = SyncSettings.change(local: .bool(state.syncsHistory), recorded: body[SyncSettings.historyField], defaultValue: .bool(false)) {
+            changed = body.set(SyncSettings.historyField, v, at: tick) || changed
+        }
+        save(id, body, changed)
+        return id
     }
 
     private func scanHistory(record: (String, String) -> (String, RecordBody), save: (String, RecordBody, Bool) -> Void) -> Set<String> {
@@ -794,6 +819,7 @@ final class KauriSync: ObservableObject {
             case "folder": if let u = UUID(uuidString: r.local) { folders.append((.init(u), rid, body)) }
             case "snippet": if let u = UUID(uuidString: r.local) { snippets.append((.init(u), rid, body)) }
             case "clip": clips.append((rid, body))
+            case "settings": applySettings(body)
             default: break
             }
         }
@@ -836,6 +862,15 @@ final class KauriSync: ObservableObject {
             }
         }
         if state.syncsHistory { applyClips(clips) }
+    }
+
+    private func applySettings(_ body: RecordBody) {
+        for entry in SyncSettings.entries {
+            if let v = body[entry.field] { SyncSettings.apply(v, to: entry, in: .standard) }
+        }
+        if case let .bool(on)? = body[SyncSettings.historyField], on != state.syncsHistory {
+            state.syncsHistory = on
+        }
     }
 
     private func applyClips(_ clips: [(rid: String, body: RecordBody)]) {

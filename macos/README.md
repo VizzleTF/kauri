@@ -10,7 +10,7 @@
 
 - **Name and identity.** The app is Kauri Clip (`Kauri.app`), bundle ID `io.github.vizzletf.kauri`, with the icons from [`branding/`](../branding). Its data lives in `~/Library/Application Support/io.github.vizzletf.kauri`, apart from Clipy's.
 - **Removed.** Firebase analytics and crash reporting, the Sparkle updater (its feed and key were Clipy's), and the Donate pane.
-- **Added: Sync.** A Sync pane in Settings syncs snippets and folders, and clipboard history if you turn it on, with the Windows app and other Macs through a [kauri-sync](https://github.com/VizzleTF/kauri-sync) server. Everything is encrypted on the Mac first; see [docs/sync.md](../docs/sync.md).
+- **Added: Sync.** A Sync pane in Settings syncs snippets and folders, clipboard history if you turn it on, and the menu and history settings, with the Windows app and other Macs through a [kauri-sync](https://github.com/VizzleTF/kauri-sync) server. Everything is encrypted on the Mac first; see [docs/sync.md](../docs/sync.md).
 - **Added: About pane** with the version and links to this project and to Clipy.
 
 The Swift module is still called `Clipy`, and so are the project, the scheme and the folders, so a new Clipy release merges without renames.
