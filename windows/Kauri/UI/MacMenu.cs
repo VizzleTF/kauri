@@ -42,20 +42,20 @@ public sealed class MacMenuItem
     public static MacMenuItem Header(string title) => new() { Title = title, IsHeader = true, IsEnabled = false };
 }
 
-/// <summary>Renders menu items as a Windows 11 menu flyout, keeping Clipy's menu structure.</summary>
+/// <summary>Renders menu items as the design system's popover menu, keeping Clipy's menu structure.</summary>
 public sealed class MacMenuView : Border
 {
-    public const double Padding = 4;
-    public const double RowHeight = 30;
+    public const double Padding = 6;
+    public const double RowHeight = 32;
     public const double HeaderHeight = 28;
     public const double SeparatorHeight = 9;
-    public const double CornerRadiusValue = 8;
+    public const double CornerRadiusValue = Theme.InRadius;
     const double TextInset = 12;
     const double IconColumn = 28;
     const double Trailing = 12;
     const double ColumnGap = 28;
-    const double HighlightInset = 4;
-    const double HighlightRadius = 4;
+    const double HighlightInset = 6;
+    const double HighlightRadius = Theme.SmallRadius;
 
     public IReadOnlyList<MacMenuItem> Items { get; }
     readonly List<FrameworkElement> _rows = new();
@@ -83,7 +83,7 @@ public sealed class MacMenuView : Border
         CornerRadius = new CornerRadius(CornerRadiusValue);
         Background = Theme.Menu.Background;
         BorderBrush = Theme.Menu.Border;
-        BorderThickness = new Thickness(1);
+        BorderThickness = new Thickness(0.5);
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
@@ -348,9 +348,9 @@ public sealed class MacToolTip : ToolTip
         {
             Child = t,
             Padding = new Thickness(9, 6, 9, 8),
-            CornerRadius = new CornerRadius(4),
-            Background = Theme.IsDark ? Theme.Gray(0x2C) : Theme.Gray(0xF9),
-            BorderBrush = Theme.IsDark ? Theme.Gray(0x00, 0.3) : Theme.Gray(0x00, 0.1),
+            CornerRadius = new CornerRadius(Theme.SmallRadius),
+            Background = Theme.Surface,
+            BorderBrush = Theme.GlassEdge,
             BorderThickness = new Thickness(1),
             Margin = new Thickness(0, 0, 8, 8),
             Effect = new DropShadowEffect { BlurRadius = 8, ShadowDepth = 2, Direction = 270, Opacity = 0.18 },
@@ -436,7 +436,7 @@ public sealed class MacMenuWindow : Window
         {
             CornerRadius = new CornerRadius(MacMenuView.CornerRadiusValue),
             Background = Theme.Menu.Background,
-            Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 6, Direction = 270, Opacity = Theme.IsDark ? 0.4 : 0.16, Color = Colors.Black },
+            Effect = new DropShadowEffect { BlurRadius = 30, ShadowDepth = 10, Direction = 270, Opacity = Theme.IsDark ? 0.5 : 0.16, Color = Colors.Black },
         });
         host.Children.Add(view);
         return host;

@@ -1,4 +1,3 @@
-import Settings
 import Sharing
 import SwiftUI
 
@@ -19,74 +18,37 @@ struct BetaSettingsView: View {
     private var observesScreenshots
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(.Settings.betaFeatureSettingsMayNotBePreservedAfterAnUpdate)
-                .foregroundStyle(.secondary)
-                .frame(width: 500)
-                .padding(.top, 20)
-
-            SettingsGrid {
-                SettingsSection(title: .Settings.modifierKeyActions, bottomDivider: true) {
-                    Toggle(
-                        .Settings.pasteAsPlainText,
-                        isOn: Binding($pastesPlainTextWithModifier)
-                    )
-                    modifierKeyPicker(
-                        .Settings.pasteAsPlainText,
-                        selection: Binding($plainTextPasteModifier)
-                    )
-                    .disabled(!pastesPlainTextWithModifier)
-
-                    Toggle(
-                        .Settings.deleteFromHistory,
-                        isOn: Binding($deletesHistoryWithModifier)
-                    )
-                    modifierKeyPicker(
-                        .Settings.deleteFromHistory,
-                        selection: Binding($historyDeletionModifier)
-                    )
-                    .disabled(!deletesHistoryWithModifier)
-
-                    Toggle(
-                        .Settings.pasteAndDeleteFromHistory,
-                        isOn: Binding($pastesAndDeletesHistoryWithModifier)
-                    )
-                    modifierKeyPicker(
-                        .Settings.pasteAndDeleteFromHistory,
-                        selection: Binding($pasteAndDeleteHistoryModifier)
-                    )
-                    .disabled(!pastesAndDeletesHistoryWithModifier)
-
-                    Text(.Settings.holdTheSelectedKeyWhileChoosingAHistoryItemToPerformTheAction)
-                        .settingDescription()
+        SettingsPage(
+            SettingsPane.beta.title,
+            lead: String(localized: .Settings.betaFeatureSettingsMayNotBePreservedAfterAnUpdate)
+        ) {
+            SettingsCard(.Settings.modifierKeyActions, note: .Settings.holdTheSelectedKeyWhileChoosingAHistoryItemToPerformTheAction) {
+                SettingsToggle(.Settings.pasteAsPlainText, isOn: Binding($pastesPlainTextWithModifier)) {
+                    modifierKeyPicker(selection: Binding($plainTextPasteModifier))
                 }
-
-                SettingsSection(title: .Settings.screenshot) {
-                    Toggle(
-                        .Settings.saveScreenshotsInHistory,
-                        isOn: Binding($observesScreenshots)
-                    )
+                SettingsToggle(.Settings.deleteFromHistory, isOn: Binding($deletesHistoryWithModifier)) {
+                    modifierKeyPicker(selection: Binding($historyDeletionModifier))
                 }
+                SettingsToggle(.Settings.pasteAndDeleteFromHistory, isOn: Binding($pastesAndDeletesHistoryWithModifier)) {
+                    modifierKeyPicker(selection: Binding($pasteAndDeleteHistoryModifier))
+                }
+            }
+
+            SettingsCard(.Settings.screenshot) {
+                SettingsToggle(.Settings.saveScreenshotsInHistory, isOn: Binding($observesScreenshots))
             }
         }
     }
 
-    private func modifierKeyPicker(
-        _ title: LocalizedStringResource,
-        selection: Binding<Int>
-    ) -> some View {
-        Picker(title, selection: selection) {
-            Text(.Settings.command)
-                .tag(0)
-            Text(.Settings.shift)
-                .tag(1)
-            Text(.Settings.control)
-                .tag(2)
-            Text(.Settings.option)
-                .tag(3)
-        }
-        .labelsHidden()
-        .fixedSize(horizontal: true, vertical: false)
-        .padding(.leading, 20)
+    private func modifierKeyPicker(selection: Binding<Int>) -> some View {
+        SettingsPopUp(
+            selection: selection,
+            options: [
+                .init(value: 0, title: String(localized: .Settings.command)),
+                .init(value: 1, title: String(localized: .Settings.shift)),
+                .init(value: 2, title: String(localized: .Settings.control)),
+                .init(value: 3, title: String(localized: .Settings.option))
+            ]
+        )
     }
 }

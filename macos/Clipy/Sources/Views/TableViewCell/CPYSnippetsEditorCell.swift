@@ -43,77 +43,50 @@ final class CPYSnippetsEditorCell: NSTextFieldCell {
 
     // MARK: - Draw
     override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
-        var newFrame: NSRect
-        switch iconType {
-        case .folder:
-
+        let palette = Palette.current(for: controlView.effectiveAppearance)
+        let foreground = !isItemEnabled ? palette.text3 : isHighlighted ? palette.pillText : palette.text
+        if iconType == .folder {
             var imageFrame = NSRect.zero
-            var cellFrame = cellFrame
-            NSDivideRect(cellFrame, &imageFrame, &cellFrame, 15, .minX)
-            imageFrame.origin.x += 5
-            imageFrame.origin.y += 5
-            imageFrame.size = NSSize(width: 16, height: 13)
-
-            let drawImage = (isHighlighted) ? NSImage(resource: .snippetsIconFolderWhite) : NSImage(resource: .snippetsIconFolderBlue)
-            drawImage.size = NSSize(width: 16, height: 13)
-            drawImage.draw(in: imageFrame, from: NSRect.zero, operation: .sourceOver, fraction: 1.0, respectFlipped: true, hints: nil)
-
-            newFrame = cellFrame
-            newFrame.origin.x += 8
-            newFrame.origin.y += 2
-            newFrame.size.width -= 8
-            newFrame.size.height -= 2
-        case .none:
-            newFrame = cellFrame
-            newFrame.origin.y += 2
-            newFrame.size.height -= 2
+            var remainder = NSRect.zero
+            NSDivideRect(cellFrame, &imageFrame, &remainder, 15, .minX)
+            imageFrame.origin.x += 4
+            imageFrame.size = NSSize(width: 17, height: 14)
+            imageFrame.origin.y = cellFrame.midY - imageFrame.height / 2
+            let configuration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+                .applying(.init(paletteColors: [isHighlighted ? palette.pillText : palette.text2]))
+            NSImage(systemSymbolName: "folder", accessibilityDescription: nil)?
+                .withSymbolConfiguration(configuration)?
+                .draw(in: imageFrame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
+        textColor = foreground
+        super.draw(withFrame: cellFrame, in: controlView)
+    }
 
-        textColor = (!isItemEnabled) ? .lightGray : (isHighlighted) ? .white : NSColor(resource: .title)
-
-        super.draw(withFrame: newFrame, in: controlView)
+    /// The outline view draws the selection pill; the cell draws no highlight of its own.
+    override func highlightColor(withFrame cellFrame: NSRect, in controlView: NSView) -> NSColor? {
+        nil
     }
 
     // MARK: - Frame
     override func select(withFrame aRect: NSRect, in controlView: NSView, editor textObj: NSText, delegate anObject: Any?, start selStart: Int, length selLength: Int) {
-        let textFrame = titleRect(forBounds: aRect)
-        textColor = NSColor(resource: .title)
-        super.select(withFrame: textFrame, in: controlView, editor: textObj, delegate: anObject, start: selStart, length: selLength)
-    }
-
-    override func edit(withFrame aRect: NSRect, in controlView: NSView, editor textObj: NSText, delegate anObject: Any?, event theEvent: NSEvent?) {
-        let textFrame = titleRect(forBounds: aRect)
-        super.edit(withFrame: textFrame, in: controlView, editor: textObj, delegate: anObject, event: theEvent)
+        textColor = Palette.current(for: controlView.effectiveAppearance).text
+        super.select(withFrame: aRect, in: controlView, editor: textObj, delegate: anObject, start: selStart, length: selLength)
     }
 
     override func titleRect(forBounds theRect: NSRect) -> NSRect {
-        switch iconType {
-        case .folder:
+        drawingRect(forBounds: theRect)
+    }
 
-            var imageFrame = NSRect.zero
-            var cellRect = NSRect.zero
-
-            NSDivideRect(theRect, &imageFrame, &cellRect, 15, .minX)
-
-            imageFrame.origin.x += 5
-            imageFrame.origin.y += 4
-            imageFrame.size = CGSize(width: 16, height: 15)
-
-            imageFrame.origin.y += ceil((cellRect.size.height - imageFrame.size.height) / 2)
-
-            var newFrame = cellRect
-            newFrame.origin.x += 10
-            newFrame.origin.y += 2
-            newFrame.size.width -= 10
-            newFrame.size.height -= 2
-
-            return newFrame
-
-        case .none:
-            var newFrame = theRect
-            newFrame.origin.y += 2
-            newFrame.size.height -= 2
-            return newFrame
+    override func drawingRect(forBounds theRect: NSRect) -> NSRect {
+        var frame = theRect
+        if iconType == .folder {
+            frame.origin.x += 25
+            frame.size.width -= 25
         }
+        // centre the line of text in the row
+        let lineHeight = ceil(NSLayoutManager().defaultLineHeight(for: font ?? .systemFont(ofSize: 14)))
+        frame.origin.y += max(0, floor((frame.height - lineHeight) / 2))
+        frame.size.height = min(frame.height, lineHeight)
+        return frame
     }
 }

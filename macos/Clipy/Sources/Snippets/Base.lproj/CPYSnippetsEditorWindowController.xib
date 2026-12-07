@@ -13,6 +13,7 @@
                 <outlet property="folderTitleTextField" destination="xGQ-1B-r34" id="mgO-58-c6u"/>
                 <outlet property="outlineView" destination="F5g-cX-Wqm" id="k1K-Pb-XxG"/>
                 <outlet property="textView" destination="Sg6-q3-8Kx" id="UKr-6H-tfo"/>
+                <outlet property="toolbarView" destination="0FR-y9-W1U" id="kTb-Gb-001"/>
                 <outlet property="window" destination="QvC-M9-y7g" id="euv-Gb-Dbb"/>
             </connections>
         </customObject>
@@ -288,7 +289,7 @@
                                             <rect key="frame" x="0.0" y="0.0" width="250" height="544"/>
                                             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                             <subviews>
-                                                <outlineView focusRingType="none" verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="lastColumnOnly" multipleSelection="NO" autosaveColumns="NO" rowHeight="25" indentationPerLevel="16" outlineTableColumn="XC0-Ev-Ow2" id="F5g-cX-Wqm">
+                                                <outlineView focusRingType="none" verticalHuggingPriority="750" allowsExpansionToolTips="YES" columnAutoresizingStyle="lastColumnOnly" multipleSelection="NO" autosaveColumns="NO" rowHeight="25" indentationPerLevel="16" outlineTableColumn="XC0-Ev-Ow2" id="F5g-cX-Wqm" customClass="KauriOutlineView" customModule="Clipy" customModuleProvider="target">
                                                     <rect key="frame" x="0.0" y="0.0" width="250" height="544"/>
                                                     <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                                                     <size key="intercellSpacing" width="3" height="2"/>

@@ -1,4 +1,3 @@
-import Settings
 import Sharing
 import SwiftUI
 
@@ -41,124 +40,56 @@ struct MenuSettingsView: View {
     private var showsColorPreviewInMenu
 
     var body: some View {
-        SettingsGrid {
-            SettingsSection(title: .Settings.historyItemsShownAtTheTopLevel) {
-                SettingsNumberField(
-                    value: Binding($inlineMenuItemLimit),
-                    in: 0...100
-                )
-                Text(.Settings.additionalHistoryIsGroupedIntoFoldersSetTo0ToGroupAllHistoryIntoFolders)
-                    .settingDescription()
-            }
-
-            SettingsSection(title: .Settings.itemsPerFolder) {
-                SettingsNumberField(
-                    value: Binding($folderMenuItemLimit),
-                    in: 1...100
-                )
-            }
-
-            SettingsSection(title: .Settings.maximumDisplayedTextLength, bottomDivider: true) {
-                SettingsNumberField(
-                    value: Binding($maximumMenuItemTitleLength),
-                    in: 1...1000,
-                    unit: .Settings.characters
-                )
-            }
-
-            SettingsSection(title: .Settings.clipboardHistory, bottomDivider: true) {
-                Toggle(
-                    .Settings.saveDuplicateClipboardContent,
-                    isOn: Binding($allowsDuplicateHistory)
-                )
-                Toggle(
-                    .Settings.replaceThePreviousEntry,
-                    isOn: Binding($overwritesDuplicateHistory)
-                )
-                .padding(.leading, 20)
-                .disabled(!allowsDuplicateHistory)
-            }
-
-            SettingsSection(title: .Settings.menuItems, bottomDivider: true) {
-                Toggle(
-                    .Settings.showIconsInMenuItems,
-                    isOn: Binding($showsIconsInMenu)
-                )
-                Toggle(
-                    .Settings.markMenuItemsWithNumbers,
-                    isOn: Binding($marksMenuItemsWithNumbers)
-                )
-                Toggle(
-                    .Settings.startNumberingAt0,
-                    isOn: Binding($startsMenuItemTitlesAtZero)
-                )
-                .padding(.leading, 20)
-                .disabled(!marksMenuItemsWithNumbers)
-                Toggle(
-                    .Settings.useNumberKeysAsShortcuts,
-                    isOn: Binding($addsNumericKeyEquivalents)
-                )
-                Toggle(
-                    .Settings.showSnippetsAboveHistory,
-                    isOn: Binding($showsSnippetsAboveHistory)
-                )
-            }
-
-            SettingsSection(title: .Settings.clearHistory, bottomDivider: true) {
-                Toggle(
-                    .Settings.addAMenuItemToClearClipboardHistory,
-                    isOn: Binding($showsClearHistoryMenuItem)
-                )
-                Toggle(
-                    .Settings.showAWarningBeforeClearingHistory,
-                    isOn: Binding($showsClearHistoryAlert)
-                )
-                .padding(.leading, 20)
-                .disabled(!showsClearHistoryMenuItem)
-            }
-
-            SettingsSection(title: .Settings.tooltips, bottomDivider: true) {
-                Toggle(
-                    .Settings.showTooltipsOnMenuItems,
-                    isOn: Binding($showsToolTipsOnMenuItems)
-                )
-                HStack {
-                    Text(.Settings.maximumCharacters)
-                    SettingsNumberField(
-                        value: Binding($maximumToolTipLength),
-                        in: 1...10000,
-                        unit: .Settings.characters
-                    )
+        SettingsPage(SettingsPane.menu.title) {
+            SettingsCard(note: .Settings.additionalHistoryIsGroupedIntoFoldersSetTo0ToGroupAllHistoryIntoFolders) {
+                SettingsRow(.Settings.historyItemsShownAtTheTopLevel) {
+                    SettingsNumberField(value: Binding($inlineMenuItemLimit), in: 0...100)
                 }
-                .padding(.leading, 20)
-                .disabled(!showsToolTipsOnMenuItems)
+                SettingsRow(.Settings.itemsPerFolder) {
+                    SettingsNumberField(value: Binding($folderMenuItemLimit), in: 1...100)
+                }
+                SettingsRow(.Settings.maximumDisplayedTextLength) {
+                    SettingsNumberField(value: Binding($maximumMenuItemTitleLength), in: 1...1000, unit: .Settings.characters)
+                }
             }
 
-            SettingsSection(title: .Settings.previews) {
-                Toggle(
-                    .Settings.showImages,
-                    isOn: Binding($showsImagesInMenu)
-                )
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    SettingsNumberField(
-                        value: Binding($thumbnailWidth),
-                        in: 1...512,
-                        unit: .Settings.px,
-                        caption: .Settings.width
-                    )
-                    SettingsNumberField(
-                        value: Binding($thumbnailHeight),
-                        in: 1...512,
-                        unit: .Settings.px,
-                        caption: .Settings.height
-                    )
+            SettingsCard(.Settings.clipboardHistory) {
+                SettingsToggle(.Settings.saveDuplicateClipboardContent, isOn: Binding($allowsDuplicateHistory))
+                SettingsToggle(.Settings.replaceThePreviousEntry, isOn: Binding($overwritesDuplicateHistory))
+                    .dependent(on: allowsDuplicateHistory)
+            }
+
+            SettingsCard(.Settings.menuItems) {
+                SettingsToggle(.Settings.showIconsInMenuItems, isOn: Binding($showsIconsInMenu))
+                SettingsToggle(.Settings.markMenuItemsWithNumbers, isOn: Binding($marksMenuItemsWithNumbers))
+                SettingsToggle(.Settings.startNumberingAt0, isOn: Binding($startsMenuItemTitlesAtZero))
+                    .dependent(on: marksMenuItemsWithNumbers)
+                SettingsToggle(.Settings.useNumberKeysAsShortcuts, isOn: Binding($addsNumericKeyEquivalents))
+                SettingsToggle(.Settings.showSnippetsAboveHistory, isOn: Binding($showsSnippetsAboveHistory))
+            }
+
+            SettingsCard(.Settings.clearHistory) {
+                SettingsToggle(.Settings.addAMenuItemToClearClipboardHistory, isOn: Binding($showsClearHistoryMenuItem))
+                SettingsToggle(.Settings.showAWarningBeforeClearingHistory, isOn: Binding($showsClearHistoryAlert))
+                    .dependent(on: showsClearHistoryMenuItem)
+            }
+
+            SettingsCard(.Settings.tooltips) {
+                SettingsToggle(.Settings.showTooltipsOnMenuItems, isOn: Binding($showsToolTipsOnMenuItems))
+                SettingsRow(.Settings.maximumCharacters) {
+                    SettingsNumberField(value: Binding($maximumToolTipLength), in: 1...10000, unit: .Settings.characters)
                 }
-                .padding(.leading, 20)
-                .disabled(!showsImagesInMenu)
-                Toggle(
-                    .Settings.showColorCodePreview,
-                    isOn: Binding($showsColorPreviewInMenu)
-                )
+                .dependent(on: showsToolTipsOnMenuItems)
+            }
+
+            SettingsCard(.Settings.previews) {
+                SettingsToggle(.Settings.showImages, isOn: Binding($showsImagesInMenu)) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        SettingsNumberField(value: Binding($thumbnailWidth), in: 1...512, unit: .Settings.px, caption: .Settings.width)
+                        SettingsNumberField(value: Binding($thumbnailHeight), in: 1...512, unit: .Settings.px, caption: .Settings.height)
+                    }
+                }
+                SettingsToggle(.Settings.showColorCodePreview, isOn: Binding($showsColorPreviewInMenu))
             }
         }
     }

@@ -71,39 +71,83 @@ public static class Mac
     public static Brush DisabledText(bool dark) => Theme.TextDisabled;
     public static Brush ControlFill(bool dark) => Theme.Control.Fill;
 
-    /// <summary>Fluent "elevation" border: lighter top, darker bottom edge.</summary>
-    public static Brush ElevationBorder(bool accent = false)
+    /// <summary>Controls in the design system have no edge; kept for callers that still ask for one.</summary>
+    public static Brush ElevationBorder(bool accent = false) => Brushes.Transparent;
+}
+
+/// <summary>iOS switch: green track when on, white knob that slides with a spring.</summary>
+public sealed class MacSwitch : Border
+{
+    readonly Border _knob = new()
     {
-        var dark = Theme.IsDark;
-        Color top, bottom;
-        if (accent)
+        Width = 24,
+        Height = 24,
+        CornerRadius = new CornerRadius(12),
+        Background = Brushes.White,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = new Thickness(2, 0, 0, 0),
+        Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 4, ShadowDepth = 2, Direction = 270, Opacity = 0.2, Color = Colors.Black },
+    };
+    readonly TranslateTransform _shift = new();
+    bool _on;
+    public event Action<bool>? Changed;
+
+    public MacSwitch(bool isOn)
+    {
+        _on = isOn;
+        Width = 46;
+        Height = 28;
+        CornerRadius = new CornerRadius(14);
+        Cursor = Cursors.Hand;
+        Focusable = true;
+        FocusVisualStyle = null;
+        VerticalAlignment = VerticalAlignment.Center;
+        HorizontalAlignment = HorizontalAlignment.Right;
+        _knob.RenderTransform = _shift;
+        Child = _knob;
+        _shift.X = isOn ? 18 : 0;
+        MouseLeftButtonUp += (_, e) => { if (IsEnabled) { Toggle(); e.Handled = true; } };
+        MouseLeftButtonDown += (_, e) => e.Handled = true;
+        KeyDown += (_, e) => { if (e.Key is Key.Space or Key.Enter && IsEnabled) { Toggle(); e.Handled = true; } };
+        IsEnabledChanged += (_, _) => Refresh();
+        Refresh();
+    }
+
+    public bool IsOn
+    {
+        get => _on;
+        set { if (_on == value) return; _on = value; Animate(); Refresh(); }
+    }
+
+    void Toggle()
+    {
+        _on = !_on;
+        Animate();
+        Refresh();
+        Changed?.Invoke(_on);
+    }
+
+    void Animate()
+    {
+        var a = new System.Windows.Media.Animation.DoubleAnimation(_on ? 18 : 0, TimeSpan.FromMilliseconds(260))
         {
-            top = Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF);
-            bottom = Color.FromArgb(0x66, 0x00, 0x00, 0x00);
-        }
-        else if (dark)
-        {
-            top = Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF);
-            bottom = Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF);
-        }
-        else
-        {
-            top = Color.FromArgb(0x0F, 0x00, 0x00, 0x00);
-            bottom = Color.FromArgb(0x29, 0x00, 0x00, 0x00);
-        }
-        var b = new LinearGradientBrush(new GradientStopCollection
-        {
-            new(top, 0), new(top, 0.92), new(bottom, 1),
-        }, 90);
-        b.Freeze();
-        return b;
+            EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = 0.3, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+        };
+        _shift.BeginAnimation(TranslateTransform.XProperty, a);
+    }
+
+    void Refresh()
+    {
+        Background = _on ? Theme.Switch : Theme.Track;
+        Opacity = IsEnabled ? 1 : 0.4;
     }
 }
 
-/// <summary>Windows 11 checkbox.</summary>
+/// <summary>Checkbox for dialogs; settings use <see cref="MacSwitch"/>.</summary>
 public sealed class MacCheckBox : Grid
 {
-    readonly Border _box = new() { Width = 20, Height = 20, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left, BorderThickness = new Thickness(1) };
+    readonly Border _box = new() { Width = 20, Height = 20, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left, BorderThickness = new Thickness(1.5) };
     readonly TextBlock _check = new()
     {
         Text = "\uE73E",
@@ -177,7 +221,7 @@ public sealed class MacCheckBox : Grid
     }
 }
 
-/// <summary>Windows NumberBox: text field with inline spin buttons.</summary>
+/// <summary>Number field on a soft fill with inline steppers.</summary>
 public sealed class MacNumberField : StackPanel
 {
     readonly TextBox _box;
@@ -227,7 +271,7 @@ public sealed class MacNumberField : StackPanel
         _down = Mac.Icon("\uE70D", 10, Theme.TextSecondary);
         Border Spin(TextBlock glyph, int d)
         {
-            var b = new Border { Width = 26, Height = 24, CornerRadius = new CornerRadius(3), Background = Brushes.Transparent, Child = glyph, Margin = new Thickness(0, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
+            var b = new Border { Width = 26, Height = 24, CornerRadius = new CornerRadius(6), Background = Brushes.Transparent, Child = glyph, Margin = new Thickness(0, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
             b.MouseEnter += (_, _) => b.Background = Theme.Control.FillHover;
             b.MouseLeave += (_, _) => b.Background = Brushes.Transparent;
             b.MouseLeftButtonDown += (_, e) => { Step(d); e.Handled = true; };
@@ -250,8 +294,8 @@ public sealed class MacNumberField : StackPanel
         {
             Width = FieldWidth + 30,
             Height = FieldHeight,
-            CornerRadius = new CornerRadius(4),
-            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Theme.SmallRadius),
+            BorderThickness = new Thickness(2),
             Child = host,
             VerticalAlignment = VerticalAlignment.Top,
             ClipToBounds = true,
@@ -322,19 +366,69 @@ public sealed class MacNumberField : StackPanel
         _box.Foreground = enabled ? Theme.TextPrimary : Theme.TextDisabled;
         _box.CaretBrush = Theme.TextPrimary;
         _box.SelectionBrush = Theme.Accent;
-        _field.Background = focused ? Theme.Control.InputFillFocused : enabled ? Theme.Control.InputFill : Theme.Control.FillDisabled;
-        _field.BorderBrush = Theme.Control.Border;
-        _underline.Height = focused ? 2 : 1;
-        _underline.Background = focused ? Theme.Accent : enabled ? Theme.Control.InputBottom : Brushes.Transparent;
+        _field.Background = focused ? Theme.Surface : Theme.Surface2;
+        _field.BorderBrush = focused ? Theme.AccentSoft : Brushes.Transparent;
+        _underline.Background = Brushes.Transparent;
+        _field.Opacity = enabled ? 1 : 0.4;
         _up.Foreground = _down.Foreground = enabled ? Theme.TextSecondary : Theme.TextDisabled;
         if (UnitLabel != null) UnitLabel.Foreground = enabled ? Theme.TextPrimary : Theme.TextDisabled;
         if (CaptionLabel != null) CaptionLabel.Foreground = enabled ? Theme.TextSecondary : Theme.TextDisabled;
     }
 }
 
+/// <summary>Segmented control: one for every single choice; the chosen segment is a raised pill.</summary>
+public sealed class MacSegmented : Border
+{
+    readonly List<(Border Seg, TextBlock Label, object Tag)> _segs = new();
+    object _selected;
+    public event Action<object>? SelectionChanged;
+
+    public MacSegmented(IReadOnlyList<(string Title, object Tag)> options, object selected)
+    {
+        _selected = selected;
+        Padding = new Thickness(3);
+        CornerRadius = new CornerRadius(17);
+        Background = Theme.Surface2;
+        HorizontalAlignment = HorizontalAlignment.Left;
+        var grid = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+        foreach (var (title, tag) in options)
+        {
+            var label = Mac.Text(title, 12.5);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.VerticalAlignment = VerticalAlignment.Center;
+            var seg = new Border { Height = 30, CornerRadius = new CornerRadius(15), Padding = new Thickness(14, 0, 14, 1), Child = label, Cursor = Cursors.Hand };
+            seg.MouseLeftButtonDown += (_, e) => e.Handled = true;
+            seg.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                if (!IsEnabled || Equals(_selected, tag)) return;
+                _selected = tag;
+                Refresh();
+                SelectionChanged?.Invoke(tag);
+            };
+            _segs.Add((seg, label, tag));
+            grid.Children.Add(seg);
+        }
+        Child = grid;
+        Refresh();
+    }
+
+    void Refresh()
+    {
+        foreach (var (seg, label, tag) in _segs)
+        {
+            bool on = Equals(tag, _selected);
+            seg.Background = on ? Theme.SegOn : Brushes.Transparent;
+            seg.Effect = on ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Direction = 270, Opacity = 0.14, Color = Colors.Black } : null;
+            label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+            label.Foreground = Theme.TextPrimary;
+        }
+    }
+}
+
 public sealed record PopUpOption(object Tag, string? Title, ImageSource? Image = null, Size ImageSize = default);
 
-/// <summary>Windows 11 ComboBox (drop-down button).</summary>
+/// <summary>Drop-down on a soft fill; the list opens as a menu over it.</summary>
 public sealed class MacPopUp : Border
 {
     readonly IReadOnlyList<PopUpOption> _options;
@@ -349,9 +443,10 @@ public sealed class MacPopUp : Border
         _options = options;
         _index = Math.Max(0, options.ToList().FindIndex(o => Equals(o.Tag, selected)));
         Height = 32;
-        CornerRadius = new CornerRadius(4);
-        BorderThickness = new Thickness(1);
+        CornerRadius = new CornerRadius(Theme.SmallRadius);
+        BorderThickness = new Thickness(0);
         HorizontalAlignment = HorizontalAlignment.Left;
+        Cursor = Cursors.Hand;
         VerticalAlignment = VerticalAlignment.Top;
         _chevron = Mac.Icon("\uE70D", 12, Theme.TextSecondary);
         _chevron.HorizontalAlignment = HorizontalAlignment.Right;
@@ -383,10 +478,10 @@ public sealed class MacPopUp : Border
     void Refresh()
     {
         bool enabled = IsEnabled;
-        Background = !enabled ? Theme.Control.FillDisabled : _hover ? Theme.Control.FillHover : Theme.Control.Fill;
-        BorderBrush = Mac.ElevationBorder();
-        var fg = enabled ? Theme.TextPrimary : Theme.TextDisabled;
-        _chevron.Foreground = enabled ? Theme.TextSecondary : Theme.TextDisabled;
+        Background = enabled && _hover ? Theme.SoftHover : Theme.Surface2;
+        Opacity = enabled ? 1 : 0.4;
+        var fg = Theme.TextPrimary;
+        _chevron.Foreground = Theme.TextSecondary;
         _content.Children.Clear();
         var o = _options[_index];
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(11, 0, 0, 1), VerticalAlignment = VerticalAlignment.Center };
@@ -443,7 +538,7 @@ public sealed class MacPopUp : Border
     }
 }
 
-/// <summary>Windows 11 button.</summary>
+/// <summary>Capsule button: filled for the one main action on a screen, soft for the rest, red-tinted for destructive ones.</summary>
 public sealed class MacButton : Border
 {
     readonly TextBlock _label;
@@ -451,19 +546,22 @@ public sealed class MacButton : Border
     bool _pressed, _hover;
     public event Action? Click;
 
-    public MacButton(string title, bool prominent = false, double height = 32, double fontSize = 13, double hPad = 12, bool capsule = false)
+    /// <summary>Destructive action: red text on a red tint.</summary>
+    public bool Danger { get; init; }
+
+    public MacButton(string title, bool prominent = false, double height = 36, double fontSize = 13, double hPad = 16, bool capsule = true)
     {
         _prominent = prominent;
-        _label = Mac.Text(title, fontSize);
+        _label = Mac.Text(title, fontSize, weight: FontWeights.SemiBold);
         _label.HorizontalAlignment = HorizontalAlignment.Center;
         _label.VerticalAlignment = VerticalAlignment.Center;
         Child = _label;
-        Height = Math.Max(height, 32);
-        MinWidth = 96;
-        Padding = new Thickness(hPad, 0, hPad, 1);
-        CornerRadius = new CornerRadius(4);
-        BorderThickness = new Thickness(1);
+        Height = Math.Max(height, 28);
+        MinWidth = 64;
+        Padding = new Thickness(Math.Max(hPad, 16), 0, Math.Max(hPad, 16), 1);
+        CornerRadius = new CornerRadius(Height / 2);
         HorizontalAlignment = HorizontalAlignment.Left;
+        Cursor = Cursors.Hand;
         MouseEnter += (_, _) => { _hover = true; Refresh(); };
         MouseLeave += (_, _) => { _hover = false; Refresh(); };
         MouseLeftButtonDown += (_, e) => { if (IsEnabled) { _pressed = true; CaptureMouse(); Refresh(); e.Handled = true; } };
@@ -477,6 +575,7 @@ public sealed class MacButton : Border
             e.Handled = true;
         };
         IsEnabledChanged += (_, _) => Refresh();
+        Loaded += (_, _) => Refresh();
         KeyWindowState.Attach(this, Refresh);
         Refresh();
     }
@@ -486,17 +585,23 @@ public sealed class MacButton : Border
     void Refresh()
     {
         bool enabled = IsEnabled;
-        if ((_prominent || IsDefault) && enabled)
+        Opacity = enabled ? 1 : 0.4;
+        RenderTransformOrigin = new Point(0.5, 0.5);
+        RenderTransform = _pressed ? new ScaleTransform(0.97, 0.97) : null;
+        if (Danger)
         {
-            Background = _pressed ? Theme.AccentPressed : _hover ? Theme.Brush(Theme.Mix(Theme.AccentFillColor, Theme.IsDark ? Colors.Black : Colors.White, 0.1)) : Theme.Accent;
-            BorderBrush = Mac.ElevationBorder(accent: true);
+            Background = _hover && enabled ? Theme.Brush(Theme.Mix(((SolidColorBrush)Theme.Bad).Color, Theme.IsDark ? Colors.Black : Colors.White, 0.78)) : Theme.BadSoft;
+            _label.Foreground = Theme.Bad;
+        }
+        else if (_prominent || IsDefault)
+        {
+            Background = _hover && enabled ? Theme.Brush(Theme.Mix(Theme.AccentColor, Theme.IsDark ? Colors.Black : Colors.White, 0.12)) : Theme.Accent;
             _label.Foreground = Theme.OnAccent;
         }
         else
         {
-            Background = !enabled ? Theme.Control.FillDisabled : _pressed ? Theme.Control.FillPressed : _hover ? Theme.Control.FillHover : Theme.Control.Fill;
-            BorderBrush = Mac.ElevationBorder();
-            _label.Foreground = !enabled ? Theme.TextDisabled : _pressed ? Theme.TextSecondary : Theme.TextPrimary;
+            Background = _hover && enabled ? Theme.SoftHover : Theme.Surface2;
+            _label.Foreground = Theme.TextPrimary;
         }
     }
 }
@@ -506,12 +611,12 @@ public sealed class MacDivider : Border
     public MacDivider(bool dark)
     {
         Height = 1;
-        Background = Theme.Window.Separator;
+        Background = Theme.Sep;
         VerticalAlignment = VerticalAlignment.Center;
     }
 }
 
-/// <summary>Shortcut recorder drawn PowerToys-style: each key is a keycap.</summary>
+/// <summary>Shortcut recorder on a soft fill: each key is a keycap.</summary>
 public sealed class MacShortcutRecorder : Border
 {
     KeyCombo? _combo;
@@ -533,8 +638,8 @@ public sealed class MacShortcutRecorder : Border
         _canClear = canClear;
         Width = width;
         Height = Math.Max(36, height);
-        CornerRadius = new CornerRadius(4);
-        BorderThickness = new Thickness(1);
+        CornerRadius = new CornerRadius(Theme.SmallRadius);
+        BorderThickness = new Thickness(2);
         Focusable = true;
         FocusVisualStyle = null;
         Cursor = Cursors.Hand;
@@ -544,7 +649,7 @@ public sealed class MacShortcutRecorder : Border
         {
             Width = 28,
             Height = 26,
-            CornerRadius = new CornerRadius(3),
+            CornerRadius = new CornerRadius(8),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 4, 0),
@@ -629,7 +734,7 @@ public sealed class MacShortcutRecorder : Border
 
     FrameworkElement Keycap(string text, bool live)
     {
-        var t = Mac.Text(text, 12, live ? Theme.TextPrimary : Theme.OnAccent, FontWeights.SemiBold);
+        var t = Mac.Text(text, 12, Theme.TextPrimary, FontWeights.SemiBold);
         t.VerticalAlignment = VerticalAlignment.Center;
         return new Border
         {
@@ -637,10 +742,11 @@ public sealed class MacShortcutRecorder : Border
             Padding = new Thickness(8, 0, 8, 1),
             Height = 24,
             MinWidth = 24,
-            CornerRadius = new CornerRadius(4),
-            Background = live ? Theme.Control.FillHover : Theme.Accent,
-            BorderBrush = live ? Theme.Control.Border : Mac.ElevationBorder(accent: true),
-            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6),
+            // the kbd style: a soft chip, never a solid fill
+            Background = live ? Theme.SoftHover : Theme.Surface,
+            BorderBrush = Theme.Sep,
+            BorderThickness = new Thickness(live ? 0 : 0.5),
             Margin = new Thickness(0, 0, 4, 0),
         };
     }
@@ -648,9 +754,8 @@ public sealed class MacShortcutRecorder : Border
     void Refresh()
     {
         bool focusedRec = _recording;
-        Background = _hover || focusedRec ? Theme.Control.FillHover : Theme.Control.InputFill;
-        BorderBrush = CustomBorder != null && !focusedRec ? CustomBorder : focusedRec ? Theme.Accent : Mac.ElevationBorder();
-        BorderThickness = new Thickness(focusedRec ? 2 : 1);
+        Background = focusedRec ? Theme.Surface : _hover ? Theme.SoftHover : Theme.Surface2;
+        BorderBrush = CustomBorder != null && !focusedRec ? CustomBorder : focusedRec ? Theme.AccentSoft : Brushes.Transparent;
         _keys.Children.Clear();
         var mods = _recording ? _liveMods : _combo?.Modifiers ?? MacModifiers.None;
         var names = Core.KeyCombo.ModifierNames(mods).ToList();
@@ -658,7 +763,7 @@ public sealed class MacShortcutRecorder : Border
         foreach (var n in names) _keys.Children.Add(Keycap(n, _recording));
         if (names.Count == 0)
         {
-            var hint = Mac.Text(_recording ? "Press a shortcut…" : "Not set", 13, _recording ? Theme.TextSecondary : Theme.TextTertiary);
+            var hint = Mac.Text(_recording ? "Press a shortcut…" : "Not set", 13, Theme.TextSecondary);
             hint.Margin = new Thickness(6, 0, 0, 1);
             hint.VerticalAlignment = VerticalAlignment.Center;
             _keys.Children.Add(hint);

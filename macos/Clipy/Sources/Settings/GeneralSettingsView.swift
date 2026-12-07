@@ -1,4 +1,3 @@
-import Settings
 import Sharing
 import SwiftUI
 
@@ -21,80 +20,47 @@ struct GeneralSettingsView: View {
     private var statusItemDisplayMode
 
     var body: some View {
-        SettingsGrid {
-            SettingsSection(title: .Settings.behavior, bottomDivider: true) {
-                Toggle(
-                    .Settings.launchOnLogin,
-                    isOn: Binding($isLaunchAtLogin)
-                )
-                Toggle(
-                    .Settings.pasteAutomaticallyAfterSelection,
-                    isOn: Binding($pastesAutomatically)
-                )
-            }
-
-            SettingsSection(title: .Settings.historyLimit) {
-                SettingsNumberField(
-                    value: Binding($maximumHistoryCount),
-                    in: 1...1000
-                )
-            }
-
-            SettingsSection(title: .Settings.sortHistoryBy, bottomDivider: true) {
-                Picker(
-                    .Settings.sortHistoryBy,
-                    selection: Binding($reordersClipsAfterPasting)
-                ) {
-                    Text(.Settings.dateCreated)
-                        .tag(false)
-                    Text(.Settings.lastUsed)
-                        .tag(true)
+        SettingsPage(SettingsPane.general.title) {
+            SettingsCard(.Settings.behavior) {
+                SettingsToggle(.Settings.launchOnLogin, isOn: Binding($isLaunchAtLogin))
+                SettingsToggle(.Settings.pasteAutomaticallyAfterSelection, isOn: Binding($pastesAutomatically))
+                SettingsRow(.Settings.menuBarIcon) {
+                    SettingsPopUp(
+                        selection: Binding($statusItemDisplayMode),
+                        options: [
+                            .init(value: 1, title: String(localized: .Settings.standard), image: NSImage(resource: .statusbarMenuBlack)),
+                            .init(value: 2, title: String(localized: .Settings.reversed), image: NSImage(resource: .statusbarMenuWhite)),
+                            .init(value: 0, title: String(localized: .Settings.hidden))
+                        ]
+                    )
                 }
-                .labelsHidden()
-                .fixedSize(horizontal: true, vertical: false)
             }
 
-            SettingsSection(title: .Settings.automaticHistoryDeletion, bottomDivider: true) {
-                Toggle(
-                    .Settings.clearHistoryWhenClipyQuits,
-                    isOn: Binding($clearsHistoryOnQuit)
-                )
-                Toggle(
-                    .Settings.clearHistoryPeriodically,
-                    isOn: Binding($clearsHistoryPeriodically)
-                )
-                Picker(
-                    .Settings.clearHistoryPeriodically,
-                    selection: Binding($historyClearInterval)
-                ) {
-                    ForEach(HistoryClearInterval.allCases, id: \.self) { interval in
-                        Text(interval.title).tag(interval)
-                    }
+            SettingsCard(.Settings.history) {
+                SettingsRow(.Settings.historyLimit) {
+                    SettingsNumberField(value: Binding($maximumHistoryCount), in: 1...1000)
                 }
-                .labelsHidden()
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.leading, 20)
-                .disabled(!clearsHistoryPeriodically)
-                Text(.Settings.historyClearIntervalDescription)
-                    .settingDescription()
+                SettingsRow(.Settings.sortHistoryBy) {
+                    SettingsPopUp(
+                        selection: Binding($reordersClipsAfterPasting),
+                        options: [
+                            .init(value: false, title: String(localized: .Settings.dateCreated)),
+                            .init(value: true, title: String(localized: .Settings.lastUsed))
+                        ]
+                    )
+                }
             }
 
-            SettingsSection(title: .Settings.menuBarIcon) {
-                Picker(
-                    .Settings.menuBarIcon,
-                    selection: Binding($statusItemDisplayMode)
-                ) {
-                    Image(.statusbarMenuBlack)
-                        .accessibilityLabel(Text(.Settings.standard))
-                        .tag(1)
-                    Image(.statusbarMenuWhite)
-                        .accessibilityLabel(Text(.Settings.reversed))
-                        .tag(2)
-                    Text(.Settings.hidden)
-                        .tag(0)
+            SettingsCard(.Settings.automaticHistoryDeletion, note: .Settings.historyClearIntervalDescription) {
+                SettingsToggle(.Settings.clearHistoryWhenClipyQuits, isOn: Binding($clearsHistoryOnQuit))
+                SettingsToggle(.Settings.clearHistoryPeriodically, isOn: Binding($clearsHistoryPeriodically))
+                SettingsRow(.Settings.interval) {
+                    SettingsPopUp(
+                        selection: Binding($historyClearInterval),
+                        options: HistoryClearInterval.allCases.map { .init(value: $0, title: String(localized: $0.title)) }
+                    )
                 }
-                .labelsHidden()
-                .fixedSize(horizontal: true, vertical: false)
+                .dependent(on: clearsHistoryPeriodically)
             }
         }
     }

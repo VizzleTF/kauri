@@ -1,5 +1,4 @@
 import AppKit
-import Settings
 import Sharing
 import SwiftUI
 import UniformTypeIdentifiers
@@ -17,54 +16,32 @@ struct ExcludedApplicationsSettingsView: View {
         !selection.isDisjoint(with: applications.map(\.identifier))
     }
 
-    var body: some View {
-        VStack(alignment: .leading) {
-            List(selection: $selection) {
-                ForEach(applications, id: \.identifier) { application in
-                    ApplicationSettingsRow(application: application)
-                        .tag(application.identifier)
-                }
-            }
-            .listStyle(.inset)
-            .accessibilityLabel(Text(.Settings.excludedApplications))
-            .frame(height: 320)
-            .overlay {
-                if applications.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "app.dashed")
-                            .font(.largeTitle)
-                            .accessibilityHidden(true)
-                        Text(.Settings.noExcludedApps)
-                            .font(.headline)
-                        Text(.Settings.addAnAppToStopSavingItsClipboardHistory)
-                            .settingDescription()
-                    }
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding()
-                    .allowsHitTesting(false)
-                }
-            }
-            .border(.separator)
-            .onDeleteCommand(perform: removeSelection)
+    @Environment(\.palette)
+    private var palette
 
-            ControlGroup {
-                Button {
-                    isImporting = true
-                } label: {
-                    Label(.Settings.addApps, systemImage: "plus")
+    var body: some View {
+        SettingsPage(SettingsPane.excludedApplications.title) {
+            SettingsCard(.Settings.excludedApplications) {
+                SettingsBlock(top: 6, bottom: 10) {
+                    list
                 }
-                Button(action: removeSelection) {
-                    Label(.Settings.remove, systemImage: "minus")
+                SettingsBlock(top: 12, bottom: 14) {
+                    HStack(spacing: 8) {
+                        Button {
+                            isImporting = true
+                        } label: {
+                            Label(.Settings.addApps, systemImage: "plus")
+                        }
+                        .buttonStyle(KauriButtonStyle(kind: .primary))
+                        Button(action: removeSelection) {
+                            Label(.Settings.remove, systemImage: "minus")
+                        }
+                        .buttonStyle(KauriButtonStyle(kind: .destructive))
+                        .disabled(!canRemoveSelection)
+                    }
                 }
-                .disabled(!canRemoveSelection)
             }
-            .labelStyle(.iconOnly)
-            .fixedSize(horizontal: true, vertical: false)
         }
-        .frame(width: 500)
-        .padding(.vertical, 20)
-        .padding(.horizontal, 30)
         .fileImporter(
             isPresented: $isImporting,
             allowedContentTypes: [.applicationBundle],
@@ -74,6 +51,56 @@ struct ExcludedApplicationsSettingsView: View {
         .fileDialogDefaultDirectoryIfAvailable(
             FileManager.default.urls(for: .applicationDirectory, in: .localDomainMask).first
         )
+    }
+
+    private var list: some View {
+        ScrollView {
+            VStack(spacing: 2) {
+                ForEach(applications, id: \.identifier) { application in
+                    ApplicationSettingsRow(
+                        application: application,
+                        isSelected: selection.contains(application.identifier)
+                    )
+                    .onTapGesture { select(application.identifier) }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 320)
+        .accessibilityLabel(Text(.Settings.excludedApplications))
+        .overlay {
+            if applications.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "app.dashed")
+                        .font(.largeTitle)
+                        .accessibilityHidden(true)
+                    Text(.Settings.noExcludedApps)
+                        .font(.headline)
+                    Text(.Settings.addAnAppToStopSavingItsClipboardHistory)
+                        .font(.system(size: 12))
+                }
+                .foregroundStyle(Color(nsColor: palette.text2))
+                .multilineTextAlignment(.center)
+                .padding()
+                .allowsHitTesting(false)
+            }
+        }
+        .focusable()
+        .onDeleteCommand(perform: removeSelection)
+    }
+
+    /// Click selects one app; Command-click adds or removes it, as in a native list.
+    private func select(_ identifier: String) {
+        if NSEvent.modifierFlags.contains(.command) {
+            if selection.contains(identifier) {
+                selection.remove(identifier)
+            } else {
+                selection.insert(identifier)
+            }
+        } else {
+            selection = [identifier]
+        }
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
@@ -108,6 +135,10 @@ struct ExcludedApplicationsSettingsView: View {
 
 private struct ApplicationSettingsRow: View {
     let application: ApplicationInformation
+    let isSelected: Bool
+
+    @Environment(\.palette)
+    private var palette
 
     private var icon: NSImage {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: application.identifier) {
@@ -122,15 +153,26 @@ private struct ApplicationSettingsRow: View {
                 .resizable()
                 .frame(width: 28, height: 28)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(application.name)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(Color(nsColor: isSelected ? palette.pillText : palette.text))
                 Text(application.identifier)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(nsColor: isSelected && palette.look == .onyx ? palette.pillText.withAlphaComponent(0.7) : palette.text2))
             }
             .lineLimit(1)
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: Palette.smallRadius, style: .continuous)
+                .fill(Color(nsColor: isSelected ? palette.pill : .clear))
+        )
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 

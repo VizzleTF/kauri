@@ -7,7 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		3CF59853A5DC43C499D09C01 /* SettingsScrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82DC78C62401491B956E0499 /* SettingsScrollView.swift */; };
+		675521156BF2BA1CCFCDB2F4 /* SnippetsEditorTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC756436675521156BF2BA1C /* SnippetsEditorTheme.swift */; };
+		49A1AFACF5E20E7BAFA78D42 /* AppearanceSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D2EDCA249A1AFACF5E20E7B /* AppearanceSettingsView.swift */; };
+		573B481B0B680077886D546B /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA06EC0D573B481B0B680077 /* SettingsWindowController.swift */; };
+		13DEFBE8C481109712EEDBFF /* SettingsControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88A72C9013DEFBE8C4811097 /* SettingsControls.swift */; };
+		6EB69F10A5122F8CD08C6E49 /* SettingsLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 385D3D066EB69F10A5122F8C /* SettingsLayout.swift */; };
+		84E3783A919CCEF0B4DF5D4E /* KauriTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02FC90C084E3783A919CCEF0 /* KauriTheme.swift */; };
 		8AA4F6ACDD775CF0C29E69F3 /* MenuSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BA8B8CBCA2A18E704175716 /* MenuSettingsView.swift */; };
 		8CF74F044CD75E9CB210F85D /* SettingsNumberField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23265781AF16C4883961248E /* SettingsNumberField.swift */; };
 		A2FFAB88C156B78D19847F20 /* ShortcutRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D69CAC28579C30FFD32BC54 /* ShortcutRecorder.swift */; };
@@ -53,7 +58,6 @@
 		C576AD7C2FBD345000B71213 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C576AD7B2FBD345000B71213 /* Localizable.xcstrings */; };
 		C587AF512FBF4E040043D5E7 /* SQLiteData in Frameworks */ = {isa = PBXBuildFile; productRef = C587AF502FBF4E040043D5E7 /* SQLiteData */; };
 		C58E0A822FDAB5B100B3A901 /* ClipyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C58E0A812FDAB5B100B3A901 /* ClipyApp.swift */; };
-		C58E0AA12FDB000000000001 /* Settings in Frameworks */ = {isa = PBXBuildFile; productRef = C58E0AA32FDB000000000001 /* Settings */; };
 		C5A10002303A000100000001 /* SharedExtensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A10001303A000100000001 /* SharedExtensions.swift */; };
 		C5A10004303A000100000001 /* SharedExtensionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A10003303A000100000001 /* SharedExtensionsTests.swift */; };
 		C5A20002303A000200000001 /* BundleExtensionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5A20001303A000200000001 /* BundleExtensionsTests.swift */; };
@@ -96,8 +100,6 @@
 		F1753D7A92A504F63D87EC71 /* ExcludedApplicationsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C85E5FFA18274CF0DFB44E1E /* ExcludedApplicationsSettingsView.swift */; };
 		F43C614742DA570B4E026CC1 /* SettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF65353D62780EF2D86B2B42 /* SettingsPane.swift */; };
 		F51111123040000100000001 /* Settings.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = F51111113040000100000001 /* Settings.xcstrings */; };
-		F51111213040000100000001 /* SettingsGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = F51111203040000100000001 /* SettingsGrid.swift */; };
-		F51111233040000100000001 /* SettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F51111223040000100000001 /* SettingsSection.swift */; };
 		FA08EDF81D1FED7D000D1D13 /* HotKeyServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA08EDF71D1FED7D000D1D13 /* HotKeyServiceTests.swift */; };
 		FA0D5CE81DDCC61600AC9052 /* ClipService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0D5CE71DDCC61600AC9052 /* ClipService.swift */; };
 		FA1DB4901DDCA5D9007F95C8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FA1DB48F1DDCA5D9007F95C8 /* Assets.xcassets */; };
@@ -140,6 +142,12 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		BC756436675521156BF2BA1C /* SnippetsEditorTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnippetsEditorTheme.swift; sourceTree = "<group>"; };
+		5D2EDCA249A1AFACF5E20E7B /* AppearanceSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceSettingsView.swift; sourceTree = "<group>"; };
+		DA06EC0D573B481B0B680077 /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
+		88A72C9013DEFBE8C4811097 /* SettingsControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsControls.swift; sourceTree = "<group>"; };
+		385D3D066EB69F10A5122F8C /* SettingsLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsLayout.swift; sourceTree = "<group>"; };
+		02FC90C084E3783A919CCEF0 /* KauriTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KauriTheme.swift; sourceTree = "<group>"; };
 		06C40C3662B1685B37D32C9E /* AboutSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutSettingsView.swift; sourceTree = "<group>"; };
 		1D69CAC28579C30FFD32BC54 /* ShortcutRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRecorder.swift; sourceTree = "<group>"; };
 		22E5C2EB7E570E8AB6E6EF2D /* BetaSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BetaSettingsView.swift; sourceTree = "<group>"; };
@@ -153,7 +161,6 @@
 		647E212B366446A64D41D182 /* HistoryClearInterval.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryClearInterval.swift; sourceTree = "<group>"; };
 		74F0D29DD7FF0C7A6FA08459 /* GeneralSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettingsView.swift; sourceTree = "<group>"; };
 		7BA8B8CBCA2A18E704175716 /* MenuSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuSettingsView.swift; sourceTree = "<group>"; };
-		82DC78C62401491B956E0499 /* SettingsScrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsScrollView.swift; sourceTree = "<group>"; };
 		8460049E1FD5511A00BA733E /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/CPYSnippetsEditorWindowController.strings; sourceTree = "<group>"; };
 		A07D83962FC384F100390DB2 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/CPYSnippetsEditorWindowController.strings"; sourceTree = "<group>"; };
 		BCC2D2A9B7104D06EC75B8CD /* ShortcutSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutSettingsView.swift; sourceTree = "<group>"; };
@@ -226,8 +233,6 @@
 		C5F1B7321FF74A2D00D2DA83 /* NSPasteboard+Deprecated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSPasteboard+Deprecated.swift"; sourceTree = "<group>"; };
 		C85E5FFA18274CF0DFB44E1E /* ExcludedApplicationsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExcludedApplicationsSettingsView.swift; sourceTree = "<group>"; };
 		F51111113040000100000001 /* Settings.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Settings.xcstrings; sourceTree = "<group>"; };
-		F51111203040000100000001 /* SettingsGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsGrid.swift; sourceTree = "<group>"; };
-		F51111223040000100000001 /* SettingsSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsSection.swift; sourceTree = "<group>"; };
 		FA08EDF71D1FED7D000D1D13 /* HotKeyServiceTests.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HotKeyServiceTests.swift; sourceTree = "<group>"; };
 		FA0D5CE71DDCC61600AC9052 /* ClipService.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ClipService.swift; sourceTree = "<group>"; };
 		FA1DB48F1DDCA5D9007F95C8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -279,7 +284,6 @@
 		FAC43DC31B35D8B100C06102 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
-				C58E0AA12FDB000000000001 /* Settings in Frameworks */,
 				C5A67BCC2FED00E10015A0DE /* DependenciesMacros in Frameworks */,
 				C587AF512FBF4E040043D5E7 /* SQLiteData in Frameworks */,
 				C5E3D0512FB43570005D632A /* Screeen in Frameworks */,
@@ -323,6 +327,8 @@
 		AD1B91DD401D4ABD966EF5E0 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
+				5D2EDCA249A1AFACF5E20E7B /* AppearanceSettingsView.swift */,
+				DA06EC0D573B481B0B680077 /* SettingsWindowController.swift */,
 				C51491E43054F18800AAFA3F /* Components */,
 				BF65353D62780EF2D86B2B42 /* SettingsPane.swift */,
 				74F0D29DD7FF0C7A6FA08459 /* GeneralSettingsView.swift */,
@@ -355,9 +361,9 @@
 		C51491E43054F18800AAFA3F /* Components */ = {
 			isa = PBXGroup;
 			children = (
-				82DC78C62401491B956E0499 /* SettingsScrollView.swift */,
-				F51111203040000100000001 /* SettingsGrid.swift */,
-				F51111223040000100000001 /* SettingsSection.swift */,
+				88A72C9013DEFBE8C4811097 /* SettingsControls.swift */,
+				385D3D066EB69F10A5122F8C /* SettingsLayout.swift */,
+				02FC90C084E3783A919CCEF0 /* KauriTheme.swift */,
 				23265781AF16C4883961248E /* SettingsNumberField.swift */,
 				1D69CAC28579C30FFD32BC54 /* ShortcutRecorder.swift */,
 			);
@@ -707,6 +713,7 @@
 		FA1DB50C1DDCB4C0007F95C8 /* Snippets */ = {
 			isa = PBXGroup;
 			children = (
+				BC756436675521156BF2BA1C /* SnippetsEditorTheme.swift */,
 				FA1DB50D1DDCB4C0007F95C8 /* CPYSnippetsEditorWindowController.swift */,
 				FA1DB50F1DDCB4C0007F95C8 /* CPYSnippetsEditorWindowController.xib */,
 			);
@@ -792,7 +799,6 @@
 			);
 			name = Clipy;
 			packageProductDependencies = (
-				C58E0AA32FDB000000000001 /* Settings */,
 				C5700B4B2FC5C3D500C8F965 /* Dependencies */,
 				C53FC6BF2FCCA1C400219A25 /* Collections */,
 				C5A67BCB2FED00E10015A0DE /* DependenciesMacros */,
@@ -869,7 +875,6 @@
 			);
 			mainGroup = FAC43DBD1B35D8B100C06102;
 			packageReferences = (
-				C58E0AA22FDB000000000001 /* XCRemoteSwiftPackageReference "Settings" */,
 				C5E3D04F2FB43570005D632A /* XCRemoteSwiftPackageReference "Screeen" */,
 				C5D3A75A2FB869EA00C9DCB6 /* XCRemoteSwiftPackageReference "sauce" */,
 				C5D3A75D2FB86A0200C9DCB6 /* XCRemoteSwiftPackageReference "Magnet" */,
@@ -921,9 +926,6 @@
 			isa = PBXSourcesBuildPhase;
 			files = (
 				CD914C51AD052A55DEDD71A2 /* HistoryClearInterval.swift in Sources */,
-				F51111213040000100000001 /* SettingsGrid.swift in Sources */,
-				3CF59853A5DC43C499D09C01 /* SettingsScrollView.swift in Sources */,
-				F51111233040000100000001 /* SettingsSection.swift in Sources */,
 				C63B25EA90BED5731A21FD66 /* BetaSettingsView.swift in Sources */,
 				FC67F161B362841689D6B78A /* ClipboardTypeSettingsView.swift in Sources */,
 				F1753D7A92A504F63D87EC71 /* ExcludedApplicationsSettingsView.swift in Sources */,
@@ -931,6 +933,12 @@
 				8AA4F6ACDD775CF0C29E69F3 /* MenuSettingsView.swift in Sources */,
 				8CF74F044CD75E9CB210F85D /* SettingsNumberField.swift in Sources */,
 				F43C614742DA570B4E026CC1 /* SettingsPane.swift in Sources */,
+				675521156BF2BA1CCFCDB2F4 /* SnippetsEditorTheme.swift in Sources */,
+				49A1AFACF5E20E7BAFA78D42 /* AppearanceSettingsView.swift in Sources */,
+				573B481B0B680077886D546B /* SettingsWindowController.swift in Sources */,
+				13DEFBE8C481109712EEDBFF /* SettingsControls.swift in Sources */,
+				6EB69F10A5122F8CD08C6E49 /* SettingsLayout.swift in Sources */,
+				84E3783A919CCEF0B4DF5D4E /* KauriTheme.swift in Sources */,
 				A2FFAB88C156B78D19847F20 /* ShortcutRecorder.swift in Sources */,
 				E5AB9965DF2E3CC8DF98D410 /* ShortcutSettingsView.swift in Sources */,
 				E682BF3D08CFCF6005D83C86 /* AboutSettingsView.swift in Sources */,
@@ -1346,14 +1354,6 @@
 				Tagged,
 			);
 		};
-		C58E0AA22FDB000000000001 /* XCRemoteSwiftPackageReference "Settings" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sindresorhus/Settings";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 3.1.2;
-			};
-		};
 		C5A4B2002FC9D76000B71510 /* XCRemoteSwiftPackageReference "SwiftLintPlugins" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SimplyDanny/SwiftLintPlugins";
@@ -1445,11 +1445,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C587AF4F2FBF4E040043D5E7 /* XCRemoteSwiftPackageReference "sqlite-data" */;
 			productName = SQLiteData;
-		};
-		C58E0AA32FDB000000000001 /* Settings */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = C58E0AA22FDB000000000001 /* XCRemoteSwiftPackageReference "Settings" */;
-			productName = Settings;
 		};
 		C5A4B2012FC9D76000B71510 /* SwiftLintBuildToolPlugin */ = {
 			isa = XCSwiftPackageProductDependency;

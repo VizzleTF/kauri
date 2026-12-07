@@ -10,7 +10,7 @@ namespace Kauri;
 
 /// <summary>
 /// Developer tooling: renders screens to 2x PNGs so they can be diffed against captures of
-/// Clipy for Mac. Usage: Kauri.exe --render &lt;target&gt; --theme dark|light --active true|false --out file.png
+/// Clipy for Mac. Usage: Kauri.exe --render &lt;target&gt; --theme dark|light --look ledger|onyx --active true|false --out file.png
 /// Data comes from KAURI_DATA_DIR (seeded with the same fixtures used on the Mac).
 /// </summary>
 public static class DevTools
@@ -28,6 +28,7 @@ public static class DevTools
         var outPath = Arg("--out", "render.png");
 
         AppSettings.Load();
+        AppSettings.Shared.Look = Arg("--look", "ledger") == "onyx" ? AppLook.Onyx : AppLook.Ledger;
         Database.Open();
         Seed();
 
@@ -52,14 +53,15 @@ public static class DevTools
                 host = w;
                 w.Show();
                 w.UpdateLayout();
-                visual = (FrameworkElement)w.Content;
-                size = new Size(visual.ActualWidth, visual.ActualHeight);
+                // the CI screen is shorter than a long pane, so draw the body outside the window
+                visual = w.DevDetachFullHeight();
+                visual.Measure(new Size(SettingsWindow.BodyWidth, double.PositiveInfinity));
+                size = new Size(SettingsWindow.BodyWidth, visual.DesiredSize.Height);
                 break;
             }
             case "editor-folder":
             case "editor-snippet":
             {
-                Theme.ForcedDark = false;
                 var w = new SnippetsEditorWindow { ShowActivated = false, Left = -20000, Top = -20000 };
                 host = w;
                 w.Show();
@@ -263,7 +265,7 @@ public static class DevTools
             mainView.SetSelected(openIndex, true);
             var sub = new MacMenuView(main[openIndex].Submenu!, isSubmenu: true);
             var subHost = MacMenuWindow.BuildHost(sub);
-            double sx = ox + mainView.MenuWidth - 4, sy = oy + mainView.RowTop(openIndex) - MacMenuView.Padding;
+            double sx = ox + mainView.MenuWidth + 2, sy = oy + mainView.RowTop(openIndex) - MacMenuView.Padding;
             Canvas.SetLeft(subHost, sx - MacMenuWindow.ShadowPad);
             Canvas.SetTop(subHost, sy - MacMenuWindow.ShadowPad);
             canvas.Children.Add(subHost);

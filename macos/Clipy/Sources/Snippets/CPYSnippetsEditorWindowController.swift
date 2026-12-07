@@ -30,6 +30,7 @@ final class CPYSnippetsEditorWindowController: NSWindowController {
     // MARK: - Properties
     static let sharedController = CPYSnippetsEditorWindowController(windowNibName: "CPYSnippetsEditorWindowController")
     @IBOutlet private weak var splitView: CPYSplitView!
+    @IBOutlet private weak var toolbarView: NSView!
     @IBOutlet private weak var folderSettingView: NSView!
     @IBOutlet private weak var folderTitleTextField: NSTextField!
     @IBOutlet private weak var folderShortcutRecordView: RecordView! {
@@ -58,6 +59,7 @@ final class CPYSnippetsEditorWindowController: NSWindowController {
     @Dependency(\.hotKeyService)
     private var hotKeyService
     private var folders = [EditorSnippetFolder]()
+    private var style: SnippetsEditorStyle?
     private var selectedFolder: EditorSnippetFolder? {
         guard let item = outlineView.item(atRow: outlineView.selectedRow) else { return nil }
         return item as? EditorSnippetFolder ?? outlineView.parent(forItem: item) as? EditorSnippetFolder
@@ -66,10 +68,18 @@ final class CPYSnippetsEditorWindowController: NSWindowController {
     // MARK: - Window Life Cycle
     override func windowDidLoad() {
         super.windowDidLoad()
-        // Temporarily disable Dark Mode until this window is migrated to SwiftUI.
-        self.window?.appearance = NSAppearance(named: .aqua)
-        self.window?.backgroundColor = NSColor(white: 0.99, alpha: 1)
         self.window?.titlebarAppearsTransparent = true
+        if let window {
+            style = SnippetsEditorStyle(
+                window: window,
+                toolbarView: toolbarView,
+                outlineView: outlineView,
+                textView: textView,
+                folderSettingView: folderSettingView,
+                folderTitleTextField: folderTitleTextField,
+                folderShortcutRecordView: folderShortcutRecordView
+            )
+        }
         folders = snippetRepository.fetchFolderDetails().map(EditorSnippetFolder.init)
         outlineView.reloadData()
         // Select first folder

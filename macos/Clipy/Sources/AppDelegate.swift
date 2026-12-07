@@ -16,7 +16,6 @@ import Dependencies
 import Magnet
 import Screeen
 import ServiceManagement
-import Settings
 import Sharing
 
 class AppDelegate: NSObject, NSMenuItemValidation {
@@ -25,10 +24,7 @@ class AppDelegate: NSObject, NSMenuItemValidation {
     private let screenshotObserver = ScreenShotObserver()
     private var cancellables: Set<AnyCancellable> = []
     @MainActor private lazy var settingsWindowController: SettingsWindowController = {
-        let controller = SettingsWindowController(
-            panes: SettingsPane.allCases.map { $0.asPanelConvertible() },
-            animated: false
-        )
+        let controller = SettingsWindowController()
         controller.window?.delegate = self
         return controller
     }()

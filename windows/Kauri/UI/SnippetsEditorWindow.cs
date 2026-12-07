@@ -15,8 +15,8 @@ public sealed class SnippetsEditorWindow : MacWindow
 {
     static SnippetsEditorWindow? _shared;
     static Brush TitleColor => Theme.TextPrimary;
-    static Brush BlueText => Theme.Accent;
-    static Brush Bg => Theme.IsDark ? Theme.Gray(0x20) : Theme.Gray(0xF3);
+    static Brush BlueText => Theme.TextSecondary;
+    static Brush Bg => Theme.Bg;
     static Brush PaneBg => Theme.Window.Card;
 
     readonly List<SnippetFolder> _folders;
@@ -62,24 +62,30 @@ public sealed class SnippetsEditorWindow : MacWindow
         };
         foreach (var b in buttons)
         {
-            var g = new Border { CornerRadius = new CornerRadius(4), Padding = new Thickness(10, 6, 10, 6), Background = Brushes.Transparent, Margin = new Thickness(0, 0, 2, 0), Cursor = Cursors.Hand };
+            // Add Snippet is the main action, Delete the destructive one
+            bool main = b.Act == AddSnippet, danger = b.Act == DeleteItem;
+            Brush rest = main ? Theme.Accent : danger ? Theme.BadSoft : Theme.Surface2;
+            Brush hover = main ? Theme.Brush(Theme.Mix(Theme.AccentColor, Theme.IsDark ? Colors.Black : Colors.White, 0.12))
+                : danger ? Theme.Brush(Theme.Mix(Theme.Bad.Color, Theme.IsDark ? Colors.Black : Colors.White, 0.78)) : Theme.Control.FillHover;
+            Brush fgb = main ? Theme.OnAccent : danger ? Theme.Bad : Theme.TextPrimary;
+            var g = new Border { CornerRadius = new CornerRadius(17), Height = 34, Padding = new Thickness(14, 0, 16, 0), Background = rest, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand };
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            var icon = Mac.Icon(b.Glyph, 16, Theme.TextPrimary);
+            var icon = Mac.Icon(b.Glyph, 16, fgb);
             icon.Margin = new Thickness(0, 0, 8, 0);
             sp.Children.Add(icon);
-            var label = Mac.Text(b.Label, 13, Theme.TextPrimary);
+            var label = Mac.Text(b.Label, 13, fgb, FontWeights.SemiBold);
             label.VerticalAlignment = VerticalAlignment.Center;
             sp.Children.Add(label);
             g.Child = sp;
             var act = b.Act;
-            g.MouseEnter += (_, _) => g.Background = Theme.Control.FillHover;
-            g.MouseLeave += (_, _) => g.Background = Brushes.Transparent;
-            g.MouseLeftButtonDown += (_, e) => { e.Handled = true; g.Background = Theme.Control.FillPressed; g.CaptureMouse(); };
+            g.MouseEnter += (_, _) => g.Background = hover;
+            g.MouseLeave += (_, _) => g.Background = rest;
+            g.MouseLeftButtonDown += (_, e) => { e.Handled = true; g.Background = hover; g.CaptureMouse(); };
             g.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
                 g.ReleaseMouseCapture();
-                g.Background = g.IsMouseOver ? Theme.Control.FillHover : Brushes.Transparent;
+                g.Background = g.IsMouseOver ? hover : rest;
                 if (g.IsMouseOver) act();
             };
             toolbar.Children.Add(g);
@@ -191,10 +197,10 @@ public sealed class SnippetsEditorWindow : MacWindow
     static Border Card(UIElement child) => new()
     {
         Child = child,
-        CornerRadius = new CornerRadius(8),
+        CornerRadius = new CornerRadius(Theme.CardRadius),
         Background = PaneBg,
         BorderBrush = Theme.Window.CardBorder,
-        BorderThickness = new Thickness(1),
+        BorderThickness = new Thickness(Theme.Line == null ? 0 : 1),
         ClipToBounds = true,
     };
 
@@ -259,20 +265,18 @@ public sealed class SnippetsEditorWindow : MacWindow
         var g = new Grid { Height = RowPitch, Background = Brushes.Transparent, Tag = item };
         var hl = new Border
         {
-            Margin = new Thickness(4, 1, 4, 1),
-            CornerRadius = new CornerRadius(4),
-            Background = selected ? Theme.Menu.Hover : Brushes.Transparent,
+            Margin = new Thickness(6, 1, 6, 1),
+            CornerRadius = new CornerRadius(Theme.SmallRadius),
+            Background = selected ? Theme.Pill : Brushes.Transparent,
         };
         g.Children.Add(hl);
-        if (selected)
-            g.Children.Add(new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = Theme.Accent, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 0, 0, 0) });
-        g.MouseEnter += (_, _) => { if (!ReferenceEquals(item, _selected)) hl.Background = Theme.Control.FillHover; };
+        g.MouseEnter += (_, _) => { if (!ReferenceEquals(item, _selected)) hl.Background = Theme.Hover; };
         g.MouseLeave += (_, _) => { if (!ReferenceEquals(item, _selected)) hl.Background = Brushes.Transparent; };
-        Brush fg = !enabled ? Theme.TextDisabled : TitleColor;
+        Brush fg = !enabled ? Theme.TextDisabled : selected ? Theme.PillFg : TitleColor;
         if (isFolder && folder!.Snippets.Count > 0)
         {
             bool open = _expanded.Contains(folder.Id);
-            var chev = Mac.Icon(open ? "\uE70D" : "\uE76C", 10, Theme.TextSecondary);
+            var chev = Mac.Icon(open ? "\uE70D" : "\uE76C", 10, selected ? Theme.PillFg : Theme.TextSecondary);
             chev.HorizontalAlignment = HorizontalAlignment.Left;
             chev.Margin = new Thickness(14, 0, 0, 0);
             var hit = new Border { Width = 26, Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };
@@ -286,7 +290,7 @@ public sealed class SnippetsEditorWindow : MacWindow
             g.Children.Add(hit);
         }
         double x = 34 + level * 22;
-        var icon = Mac.Icon(isFolder ? "\uE8B7" : "\uE8A5", 16, !enabled ? Theme.TextDisabled : isFolder ? BlueText : Theme.TextSecondary);
+        var icon = Mac.Icon(isFolder ? "\uE8B7" : "\uE8A5", 16, !enabled ? Theme.TextDisabled : selected ? Theme.PillFg : Theme.TextSecondary);
         icon.HorizontalAlignment = HorizontalAlignment.Left;
         icon.Margin = new Thickness(x, 0, 0, 0);
         g.Children.Add(icon);

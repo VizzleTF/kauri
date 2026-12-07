@@ -1,4 +1,6 @@
 import Dependencies
+import KeyHolder
+import Magnet
 import Sharing
 import SwiftUI
 
@@ -20,58 +22,39 @@ struct ShortcutSettingsView: View {
     private var settingsKeyCombo
 
     var body: some View {
-        SettingsGrid(minimumTitleWidth: 150) {
-            SettingsSection(title: .Settings.mainMenu, verticalAlignment: .center) {
-                ShortcutRecorder(keyCombo: mainKeyCombo) {
-                    hotKeyService.change(with: .main, keyCombo: $0)
+        SettingsPage(SettingsPane.shortcuts.title) {
+            SettingsCard {
+                SettingsRow(.Settings.mainMenu) {
+                    recorder(mainKeyCombo) { hotKeyService.change(with: .main, keyCombo: $0) }
                 }
-                .frame(width: 240, height: 32)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                SettingsRow(.Settings.history) {
+                    recorder(historyKeyCombo) { hotKeyService.change(with: .history, keyCombo: $0) }
+                }
+                SettingsRow(.Settings.snippets) {
+                    recorder(snippetKeyCombo) { hotKeyService.change(with: .snippet, keyCombo: $0) }
+                }
             }
 
-            SettingsSection(title: .Settings.history, verticalAlignment: .center) {
-                ShortcutRecorder(keyCombo: historyKeyCombo) {
-                    hotKeyService.change(with: .history, keyCombo: $0)
+            SettingsCard(note: .Settings.toKeepSettingsAccessibleEvenIfYouCannotOpenTheMenuThisShortcutCanBeChangedButCannotBeRemoved) {
+                SettingsRow(.Settings.clearHistory) {
+                    recorder(clearHistoryKeyCombo) { hotKeyService.changeClearHistoryKeyCombo($0) }
                 }
-                .frame(width: 240, height: 32)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            SettingsSection(title: .Settings.snippets, bottomDivider: true, verticalAlignment: .center) {
-                ShortcutRecorder(keyCombo: snippetKeyCombo) {
-                    hotKeyService.change(with: .snippet, keyCombo: $0)
+                SettingsRow(.Settings.editSnippets) {
+                    recorder(editSnippetsKeyCombo) { hotKeyService.changeEditSnippetsKeyCombo($0) }
                 }
-                .frame(width: 240, height: 32)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            SettingsSection(title: .Settings.clearHistory, verticalAlignment: .center) {
-                ShortcutRecorder(keyCombo: clearHistoryKeyCombo) {
-                    hotKeyService.changeClearHistoryKeyCombo($0)
+                SettingsRow(.Settings.openSettings) {
+                    recorder(settingsKeyCombo, clearButtonMode: .never) { hotKeyService.changeSettingsKeyCombo($0) }
                 }
-                .frame(width: 240, height: 32)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            SettingsSection(title: .Settings.editSnippets, bottomDivider: true, verticalAlignment: .center) {
-                ShortcutRecorder(keyCombo: editSnippetsKeyCombo) {
-                    hotKeyService.changeEditSnippetsKeyCombo($0)
-                }
-                .frame(width: 240, height: 32)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            SettingsSection(title: .Settings.openSettings, verticalAlignment: .center) {
-                ShortcutRecorder(keyCombo: settingsKeyCombo, clearButtonMode: .never) {
-                    hotKeyService.changeSettingsKeyCombo($0)
-                }
-                .frame(width: 240, height: 32)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            SettingsSection {
-                Text(.Settings.toKeepSettingsAccessibleEvenIfYouCannotOpenTheMenuThisShortcutCanBeChangedButCannotBeRemoved)
-                    .settingDescription()
             }
         }
+    }
+
+    private func recorder(
+        _ keyCombo: KeyCombo?,
+        clearButtonMode: RecordView.ClearButtonMode = .whenRecorded,
+        didChange: @escaping (KeyCombo?) -> Void
+    ) -> some View {
+        ShortcutRecorder(keyCombo: keyCombo, clearButtonMode: clearButtonMode, didChange: didChange)
+            .frame(width: 240, height: 32)
     }
 }

@@ -16,6 +16,9 @@ public enum HistoryClearInterval
     SevenDays = 604800,
 }
 
+/// <summary>The two looks of the greekbot design system; per device, never synced.</summary>
+public enum AppLook { Ledger, Onyx }
+
 public sealed record ExcludedApplication(string Identifier, string Name);
 
 /// <summary>Mirror of Clipy's AppStorage values with identical defaults.</summary>
@@ -32,6 +35,7 @@ public sealed class AppSettings
     public HistoryClearInterval HistoryClearInterval { get; set; } = HistoryClearInterval.OneHour;
     public int StatusItemDisplayMode { get; set; } = 1; // 0 hidden, 1 standard, 2 reversed
     public bool CollectsCrashReports { get; set; } = true;
+    public AppLook Look { get; set; }
 
     // Menu
     public int InlineMenuItemLimit { get; set; }
