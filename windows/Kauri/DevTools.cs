@@ -10,7 +10,7 @@ namespace Kauri;
 
 /// <summary>
 /// Developer tooling: renders screens to 2x PNGs so they can be diffed against captures of
-/// Clipy for Mac. Usage: Kauri.exe --render &lt;target&gt; --theme dark|light --active true|false --out file.png
+/// Clipy for Mac. Usage: Kauri.exe --render &lt;target&gt; --theme dark|light --look ledger|onyx --active true|false --out file.png
 /// Data comes from KAURI_DATA_DIR (seeded with the same fixtures used on the Mac).
 /// </summary>
 public static class DevTools
@@ -28,6 +28,7 @@ public static class DevTools
         var outPath = Arg("--out", "render.png");
 
         AppSettings.Load();
+        AppSettings.Shared.Look = Arg("--look", "ledger") == "onyx" ? AppLook.Onyx : AppLook.Ledger;
         Database.Open();
         Seed();
 
@@ -50,6 +51,7 @@ public static class DevTools
                 var pane = Enum.Parse<SettingsPane>(t["settings-".Length..], true);
                 var w = new SettingsWindow(pane) { ShowActivated = false, Left = -20000, Top = -20000 };
                 host = w;
+                w.DevUnclip();
                 w.Show();
                 w.UpdateLayout();
                 visual = (FrameworkElement)w.Content;
@@ -59,7 +61,6 @@ public static class DevTools
             case "editor-folder":
             case "editor-snippet":
             {
-                Theme.ForcedDark = false;
                 var w = new SnippetsEditorWindow { ShowActivated = false, Left = -20000, Top = -20000 };
                 host = w;
                 w.Show();

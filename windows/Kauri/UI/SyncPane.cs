@@ -29,50 +29,40 @@ public sealed class SyncPane : ContentControl
         IsEnabled = !_busy;
     }
 
-    static SettingsSection Section(string? title, bool divider, params SettingsItem[] items)
+    static MacButton Button(string title, Action act, bool prominent = false, bool danger = false)
     {
-        var s = new SettingsSection { Title = title, BottomDivider = divider };
-        s.Items.AddRange(items);
-        return s;
-    }
-
-    MacButton Button(string title, Action act, bool prominent = false)
-    {
-        var b = new MacButton(title, prominent) { HorizontalAlignment = HorizontalAlignment.Left };
+        var b = new MacButton(title, prominent) { Danger = danger };
         b.Click += act;
         return b;
+    }
+
+    static StackPanel Cards(params FrameworkElement[] cards)
+    {
+        var s = new StackPanel();
+        foreach (var c in cards) s.Children.Add(c);
+        return s;
     }
 
     // ---------------- Off ----------------
 
     FrameworkElement OffView()
     {
-        var server = new MacTextField(E.State.Server, "https://sync.example.com", 320);
+        var server = new MacTextField(E.State.Server, "https://sync.example.com", 300);
         server.Committed += t => E.SetServer(t);
-        var buttons = new StackPanel();
-        void Add(string title, Action act, bool prominent = false)
-        {
-            var b = Button(title, act, prominent);
-            b.Margin = new Thickness(0, 0, 0, 8);
-            buttons.Children.Add(b);
-        }
-        Add("Start Sync…", () => Run(async () =>
+        var start = Button("Start Sync…", () => Run(async () =>
         {
             E.SetServer(server.Text);
             if (Confirm("Start Sync", "Kauri Clip will create a new sync chain on this server and show you its 24-word sync code.", "Start"))
                 await E.CreateChain(server.Text);
         }), prominent: true);
-        Add("Join with a Pairing Code…", () => { E.SetServer(server.Text); JoinWithCode(server.Text); });
-        Add("Join with the Sync Code…", () => { E.SetServer(server.Text); JoinWithWords(server.Text); });
+        var byCode = Button("Join with a Pairing Code…", () => { E.SetServer(server.Text); JoinWithCode(server.Text); });
+        var byWords = Button("Join with the Sync Code…", () => { E.SetServer(server.Text); JoinWithWords(server.Text); });
 
-        var sections = new List<SettingsSection>
-        {
-            Section("Server:", true,
-                new SettingsItem(ItemKind.PopUp, server),
-                SettingsLayout.Description("Everything is encrypted on this PC before it leaves. The server sees neither your snippets nor their titles.", _dark)),
-            Section("Sync:", false, new SettingsItem(ItemKind.Custom, buttons)),
-        };
-        return SettingsLayout.Build(sections, _dark);
+        return Cards(
+            SettingsLayout.Card("Server", "Everything is encrypted on this PC before it leaves. The server sees neither your snippets nor their titles.",
+                SettingsLayout.Row("Address", null, server)),
+            SettingsLayout.Card("Start", null,
+                SettingsLayout.Block(SettingsLayout.Buttons(start, byCode, byWords), 14, 6)));
     }
 
     // ---------------- On ----------------
@@ -81,69 +71,50 @@ public sealed class SyncPane : ContentControl
     {
         var (color, text) = E.Status switch
         {
-            SyncEngine.SyncStatus.Synced => (Color.FromRgb(0x2E, 0xA0, 0x43), "Up to date"),
-            SyncEngine.SyncStatus.Syncing or SyncEngine.SyncStatus.Connecting => (Color.FromRgb(0xD8, 0xA0, 0x00), E.Status == SyncEngine.SyncStatus.Syncing ? "Syncing…" : "Connecting…"),
-            SyncEngine.SyncStatus.Offline => (Color.FromRgb(0xE0, 0x6C, 0x00), "Offline, will retry"),
-            _ => (Colors.Gray, "Sync is off"),
+            SyncEngine.SyncStatus.Synced => (Theme.Ok, "Up to date"),
+            SyncEngine.SyncStatus.Syncing or SyncEngine.SyncStatus.Connecting => (Theme.Text2, E.Status == SyncEngine.SyncStatus.Syncing ? "Syncing…" : "Connecting…"),
+            SyncEngine.SyncStatus.Offline => (Theme.Bad, "Offline, will retry"),
+            _ => (Theme.Text3, "Sync is off"),
         };
         var status = new StackPanel { Orientation = Orientation.Horizontal };
-        status.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(color), Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-        status.Children.Add(Mac.Text(text, 13, Theme.TextPrimary));
+        status.Children.Add(new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = color, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+        status.Children.Add(Mac.Text(text, 13, Theme.TextPrimary, FontWeights.SemiBold));
 
-        var history = new MacCheckBox("Clipboard history", E.State.SyncsHistory);
-        history.Changed += E.SetSyncsHistory;
-        var snippets = new MacCheckBox("Snippets and folders", true) { IsEnabled = false };
+        var history = SettingsLayout.Toggle("Clipboard history", "Text only, up to 500 items. Confidential content and excluded apps are never synced.", E.State.SyncsHistory, E.SetSyncsHistory);
+        var snippets = SettingsLayout.Toggle("Snippets and folders", null, true, _ => { });
+        snippets.Switch!.IsEnabled = false;
 
-        var devices = new StackPanel();
+        var rows = new List<FrameworkElement>();
         foreach (var d in E.Devices)
         {
-            var row = new Grid { Width = 380, Margin = new Thickness(0, 0, 0, 6) };
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var name = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            name.Children.Add(Mac.Icon(d.IsThisDevice ? "" : "", 14, Theme.TextSecondary));
-            var n = Mac.Text(d.Name, 13, Theme.TextPrimary);
-            n.Margin = new Thickness(8, 0, 0, 0);
-            name.Children.Add(n);
-            if (d.IsThisDevice) { var t = Mac.Text("  This PC", 13, Theme.TextSecondary); name.Children.Add(t); }
-            if (!d.IsPostQuantum) { var t = Mac.Text("  Not post-quantum", 11, new SolidColorBrush(Color.FromRgb(0xE0, 0x6C, 0x00))); t.VerticalAlignment = VerticalAlignment.Center; name.Children.Add(t); }
-            row.Children.Add(name);
+            var tags = new List<string>();
+            if (d.IsThisDevice) tags.Add("This PC");
+            if (!d.IsPostQuantum) tags.Add("Not post-quantum");
+            FrameworkElement? remove = null;
             if (!d.IsThisDevice)
             {
-                var remove = new MacButton("Remove…", height: 28);
-                remove.Click += () => RemoveDevice(d);
-                Grid.SetColumn(remove, 1);
-                row.Children.Add(remove);
+                var b = Button("Remove…", () => RemoveDevice(d), danger: true);
+                b.Height = 30;
+                remove = b;
             }
-            devices.Children.Add(row);
+            var row = SettingsLayout.Row(d.Name, tags.Count > 0 ? string.Join(" · ", tags) : null, remove);
+            rows.Add(row);
         }
-        var add = Button("Add a Device…", AddDevice);
-        add.Margin = new Thickness(0, 4, 0, 0);
-        devices.Children.Add(add);
+        rows.Add(SettingsLayout.Block(SettingsLayout.Buttons(Button("Add a Device…", AddDevice)), 12, 4));
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal };
-        var show = Button("Show Sync Code…", () => { if (E.SyncCode is string c) ShowSyncCode(c); });
-        show.Margin = new Thickness(0, 0, 8, 0);
-        actions.Children.Add(show);
-        actions.Children.Add(Button("Turn Off Sync…", () =>
-        {
-            if (Confirm("Turn Off Sync?", "This PC leaves the sync chain. Your snippets stay on this PC and on your other devices.", "Turn Off"))
-                Run(E.TurnOff);
-        }));
-
-        var sections = new List<SettingsSection>
-        {
-            Section("Status:", true,
-                new SettingsItem(ItemKind.Text, status),
-                SettingsLayout.Description(E.Status == SyncEngine.SyncStatus.Offline && E.LastError != null ? E.LastError : E.State.Server, _dark)),
-            Section("What syncs:", true,
-                new SettingsItem(ItemKind.CheckBox, snippets),
-                new SettingsItem(ItemKind.CheckBox, history),
-                SettingsLayout.Description("Text only, up to 500 items. Confidential content and excluded apps are never synced.", _dark)),
-            Section("Devices:", true, new SettingsItem(ItemKind.Custom, devices)),
-            Section(null, false, new SettingsItem(ItemKind.Custom, actions)),
-        };
-        return SettingsLayout.Build(sections, _dark);
+        return Cards(
+            SettingsLayout.Card("Status", null,
+                SettingsLayout.Row(E.Status == SyncEngine.SyncStatus.Offline && E.LastError != null ? E.LastError : E.State.Server, null, status)),
+            SettingsLayout.Card("What syncs", null, snippets, history),
+            SettingsLayout.Card("Devices", null, rows.ToArray()),
+            SettingsLayout.Card(null, null,
+                SettingsLayout.Block(SettingsLayout.Buttons(
+                    Button("Show Sync Code…", () => { if (E.SyncCode is string c) ShowSyncCode(c); }),
+                    Button("Turn Off Sync…", () =>
+                    {
+                        if (Confirm("Turn Off Sync?", "This PC leaves the sync chain. Your snippets stay on this PC and on your other devices.", "Turn Off"))
+                            Run(E.TurnOff);
+                    }, danger: true)), 16, 8)));
     }
 
     // ---------------- Actions ----------------
@@ -175,7 +146,7 @@ public sealed class SyncPane : ContentControl
             cell.Children.Add(w);
             grid.Children.Add(cell);
         }
-        var box = new Border { Child = grid, Padding = new Thickness(12), CornerRadius = new CornerRadius(6), Background = Theme.Control.InputFill, BorderBrush = Theme.Control.Border, BorderThickness = new Thickness(1) };
+        var box = new Border { Child = grid, Padding = new Thickness(14), CornerRadius = new CornerRadius(Theme.InRadius), Background = Theme.Surface2 };
         var alert = new MacAlert("Sync Code",
             "These 24 words open your synced data. Write them down and keep them safe: anyone who has them can read your snippets. You need them if you lose all your devices.",
             new[] { "Copy", "Done" }, false, extra: box);

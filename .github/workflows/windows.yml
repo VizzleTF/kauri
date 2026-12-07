@@ -30,6 +30,23 @@ jobs:
           $env:KAURI_DATA_DIR = "$env:RUNNER_TEMP\kauri-data"
           $p = Start-Process -FilePath dist\Kauri.exe -ArgumentList '--render','menu','--theme','dark','--out',"$env:RUNNER_TEMP\menu.png" -PassThru -Wait
           if ($p.ExitCode -ne 0 -or -not (Test-Path "$env:RUNNER_TEMP\menu.png")) { throw "render failed" }
+      - name: Render screens (light/dark, Ledger/Onyx)
+        shell: pwsh
+        run: |
+          $env:KAURI_DATA_DIR = "$env:RUNNER_TEMP\kauri-data"
+          $targets = 'menu','sub-history','settings-general','settings-menu','settings-type','settings-exclude','settings-shortcuts','settings-sync','settings-appearance','settings-beta','settings-about','editor-snippet','alert-login'
+          $failed = @()
+          foreach ($look in 'ledger','onyx') { foreach ($theme in 'light','dark') { foreach ($t in $targets) {
+            $out = "screens\$look-$theme\$t.png"
+            New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
+            $p = Start-Process -FilePath dist\Kauri.exe -ArgumentList '--render',$t,'--theme',$theme,'--look',$look,'--active','true','--out',$out -PassThru -Wait
+            if ($p.ExitCode -ne 0 -or -not (Test-Path $out)) { $failed += "$look/$theme/$t" }
+          } } }
+          if ($failed) { throw "render failed: $($failed -join ', ')" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: screens
       - uses: actions/upload-artifact@v4
         with:
           name: Kauri-win-x64

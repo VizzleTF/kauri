@@ -8,12 +8,15 @@ namespace Kauri.UI;
 
 /// <summary>
 /// Standard Windows 11 window (native title bar, rounded corners and shadow from DWM)
-/// that follows the system light/dark theme.
+/// on the design system's grey ground, following the system light/dark theme.
 /// </summary>
 public class MacWindow : Window
 {
     public const double ShadowPad = 0;
     readonly Border _root = new();
+    readonly Grid _layers = new();
+    readonly Border _glow = new() { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Top };
+    readonly ContentControl _body = new() { Focusable = false };
     public bool Resizable { get; init; }
     public bool ForceLight { get; init; }
     public double TitleBarHeight { get; set; }
@@ -31,6 +34,9 @@ public class MacWindow : Window
         TextOptions.SetTextRenderingMode(this, TextRenderingMode.ClearType);
         Icon = Theme.Image("32");
         FontFamily = Theme.Font;
+        _layers.Children.Add(_glow);
+        _layers.Children.Add(_body);
+        _root.Child = _layers;
         base.Content = _root;
         Theme.Changed += ApplyTheme;
         Closed += (_, _) => Theme.Changed -= ApplyTheme;
@@ -48,8 +54,8 @@ public class MacWindow : Window
 
     public UIElement? BodyContent
     {
-        get => _root.Child;
-        set => _root.Child = value;
+        get => (UIElement?)_body.Content;
+        set => _body.Content = value;
     }
 
     public string MacTitle
@@ -80,11 +86,13 @@ public class MacWindow : Window
     protected virtual void ApplyTheme()
     {
         _root.Background = WindowBackground;
+        _glow.Background = ForceLight ? null : Theme.Glow;
+        _glow.Height = 0.7 * Math.Max(ActualHeight, 400);
         Foreground = Theme.TextPrimary;
         ApplyFrame();
     }
 
-    protected virtual Brush WindowBackground => IsDarkAppearance ? Theme.Gray(0x20) : Theme.Gray(0xF3);
+    protected virtual Brush WindowBackground => Theme.Bg;
 
     protected virtual double DragRegionHeight => 0;
 

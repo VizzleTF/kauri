@@ -12,71 +12,31 @@ using Kauri.Core;
 
 namespace Kauri.UI;
 
-/// <summary>Port of ExcludedApplicationsSettingsView: inset list + [+|−] control group.</summary>
+/// <summary>Excluded apps: a card with one row per app, the selected row under a soft pill, and Add / Remove below.</summary>
 public sealed class ExcludedAppsView : StackPanel
 {
     readonly bool _dark;
     readonly StackPanel _rows = new();
     readonly Grid _listHost = new() { Height = 320 };
     string? _selected;
-    readonly Border _minus;
-    readonly Path _minusGlyph;
+    readonly MacButton _remove;
 
     public ExcludedAppsView(bool dark)
     {
         _dark = dark;
-        Width = SettingsLayout.ContentWidth;
-        Margin = new Thickness(28, 24, 28, 28);
-        var list = new Border
-        {
-            Height = 320,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            BorderBrush = Theme.Window.CardBorder,
-            Background = Theme.Window.Card,
-            Child = _listHost,
-        };
-        _listHost.Children.Add(new ScrollViewer { Content = _rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(10, 5, 10, 5) });
+        var list = SettingsLayout.Card(null, null, _listHost);
+        _listHost.Children.Add(new ScrollViewer { Content = _rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(8) });
+        list.Margin = new Thickness(0, 0, 0, 12);
         Children.Add(list);
 
-        var group = new Border
-        {
-            CornerRadius = new CornerRadius(4),
-            Background = Mac.ControlFill(dark),
-            BorderBrush = Mac.ElevationBorder(),
-            BorderThickness = new Thickness(1),
-            Height = 32,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 10, 0, 0),
-        };
-        var g = new StackPanel { Orientation = Orientation.Horizontal };
-        var plus = Segment("M5,0.5 V9.5 M0.5,5 H9.5", out _);
-        plus.MouseLeftButtonUp += (_, e) => { e.Handled = true; AddApps(); };
-        _minus = Segment("M0.5,5 H9.5", out _minusGlyph);
-        _minus.MouseLeftButtonUp += (_, e) => { e.Handled = true; RemoveSelection(); };
-        g.Children.Add(plus);
-        g.Children.Add(new Border { Width = 0.5, Height = 13, Background = dark ? Theme.Gray(0xFF, 0.2) : Theme.Gray(0x00, 0.15), VerticalAlignment = VerticalAlignment.Center });
-        g.Children.Add(_minus);
-        group.Child = g;
-        Children.Add(group);
+        var add = new MacButton("Add App…", prominent: true);
+        add.Click += AddApps;
+        _remove = new MacButton("Remove") { Danger = true };
+        _remove.Click += RemoveSelection;
+        Children.Add(SettingsLayout.Buttons(add, _remove));
         Focusable = true;
         KeyDown += (_, e) => { if (e.Key is Key.Delete or Key.Back) RemoveSelection(); };
         Refresh();
-    }
-
-    Border Segment(string glyph, out Path path)
-    {
-        path = new Path
-        {
-            Data = Geometry.Parse(glyph),
-            Stroke = Mac.Label(_dark),
-            StrokeThickness = 1.4,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        return new Border { Width = 36, Child = path, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand };
     }
 
     void Refresh()
@@ -85,7 +45,7 @@ public sealed class ExcludedAppsView : StackPanel
         while (_listHost.Children.Count > 1) _listHost.Children.RemoveAt(1);
         var apps = AppSettings.Shared.ExcludedApplications;
         foreach (var a in apps) _rows.Children.Add(Row(a));
-        _minusGlyph.Stroke = _selected != null && apps.Any(a => a.Identifier == _selected) ? Mac.Label(_dark) : Mac.DisabledText(_dark);
+        _remove.IsEnabled = _selected != null && apps.Any(a => a.Identifier == _selected);
         if (apps.Count == 0)
         {
             var empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
@@ -97,7 +57,7 @@ public sealed class ExcludedAppsView : StackPanel
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
             empty.Children.Add(dashed);
-            var h = Mac.Text("No Excluded Apps", 13, Mac.Secondary(_dark), FontWeights.Bold);
+            var h = Mac.Text("No excluded apps", 13, Mac.Secondary(_dark), FontWeights.SemiBold);
             h.HorizontalAlignment = HorizontalAlignment.Center;
             h.Margin = new Thickness(0, 9, 0, 0);
             empty.Children.Add(h);
@@ -114,16 +74,17 @@ public sealed class ExcludedAppsView : StackPanel
         bool sel = app.Identifier == _selected;
         var row = new Border
         {
-            CornerRadius = new CornerRadius(5),
-            Background = sel ? Theme.Menu.Hover : Brushes.Transparent,
-            Padding = new Thickness(6, 4, 6, 4),
+            CornerRadius = new CornerRadius(Theme.SmallRadius),
+            Background = sel ? Theme.Pill : Brushes.Transparent,
+            Padding = new Thickness(8, 6, 8, 6),
         };
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
         var icon = new Image { Width = 28, Height = 28, Source = IconFor(app.Identifier) };
         sp.Children.Add(icon);
         var texts = new StackPanel { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        texts.Children.Add(Mac.Text(app.Name, 13, Mac.Label(_dark)));
-        var id = Mac.Text(app.Identifier, 11, Mac.Secondary(_dark));
+        texts.Children.Add(Mac.Text(app.Name, 13, sel ? Theme.PillFg : Theme.TextPrimary, FontWeights.Medium));
+        var id = Mac.Text(app.Identifier, 11, sel ? Theme.PillFg : Theme.TextSecondary);
+        if (sel) id.Opacity = 0.75;
         id.Margin = new Thickness(0, 4, 0, 0);
         texts.Children.Add(id);
         sp.Children.Add(texts);

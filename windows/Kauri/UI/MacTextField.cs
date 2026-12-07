@@ -4,7 +4,7 @@ using System.Windows.Media;
 
 namespace Kauri.UI;
 
-/// <summary>A Windows 11 text box: filled field, accent underline when focused.</summary>
+/// <summary>Text field on a soft fill; a soft ring shows focus.</summary>
 public sealed class MacTextField : Border
 {
     readonly TextBox _box;
@@ -41,8 +41,8 @@ public sealed class MacTextField : Border
         Child = host;
         Width = width;
         Height = multiline ? 96 : 32;
-        CornerRadius = new CornerRadius(4);
-        BorderThickness = new Thickness(1);
+        CornerRadius = new CornerRadius(Theme.SmallRadius);
+        BorderThickness = new Thickness(2);
         ClipToBounds = true;
         HorizontalAlignment = HorizontalAlignment.Left;
         _box.TextChanged += (_, _) => Refresh();
@@ -71,9 +71,9 @@ public sealed class MacTextField : Border
         _box.Foreground = IsEnabled ? Theme.TextPrimary : Theme.TextDisabled;
         _box.CaretBrush = Theme.TextPrimary;
         _box.SelectionBrush = Theme.Accent;
-        Background = focused ? Theme.Control.InputFillFocused : IsEnabled ? Theme.Control.InputFill : Theme.Control.FillDisabled;
-        BorderBrush = Theme.Control.Border;
-        _underline.Height = focused ? 2 : 1;
-        _underline.Background = focused ? Theme.Accent : Theme.Control.InputBottom;
+        Background = focused ? Theme.Surface : Theme.Surface2;
+        BorderBrush = focused ? Theme.AccentSoft : Brushes.Transparent;
+        _underline.Background = Brushes.Transparent;
+        Opacity = IsEnabled ? 1 : 0.4;
     }
 }

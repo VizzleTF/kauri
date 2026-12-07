@@ -8,7 +8,7 @@ using Kauri.Core;
 
 namespace Kauri.UI;
 
-/// <summary>Clipy's alerts drawn as a Windows 11 ContentDialog.</summary>
+/// <summary>Alerts drawn as the design system's modal sheet: a surface card with capsule buttons at the bottom right.</summary>
 public sealed class MacAlert : Window
 {
     public const double BodyWidth = 420;
@@ -52,8 +52,8 @@ public sealed class MacAlert : Window
         var title = new TextBlock
         {
             Text = message,
-            FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"),
-            FontSize = 20,
+            FontFamily = Theme.Font,
+            FontSize = 18,
             FontWeight = FontWeights.SemiBold,
             Foreground = Theme.TextPrimary,
             TextWrapping = TextWrapping.Wrap,
@@ -64,8 +64,9 @@ public sealed class MacAlert : Window
         content.Children.Add(header);
         if (!string.IsNullOrEmpty(info))
         {
-            var t = Mac.Text(info, 13, Theme.TextPrimary);
+            var t = Mac.Text(info, 13, Theme.TextSecondary);
             t.TextWrapping = TextWrapping.Wrap;
+            t.LineHeight = 21;
             t.MaxWidth = BodyWidth - 48;
             t.Margin = new Thickness(0, 12, 0, 0);
             t.HorizontalAlignment = HorizontalAlignment.Left;
@@ -82,28 +83,16 @@ public sealed class MacAlert : Window
             content.Children.Add(_suppress);
         }
 
-        var footer = new Grid { Margin = new Thickness(24) };
-        for (int i = 0; i < buttons.Count; i++)
-        {
-            footer.ColumnDefinitions.Add(new ColumnDefinition());
-            if (i < buttons.Count - 1) footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-        }
-        for (int i = 0; i < buttons.Count; i++)
+        // the main action (button 0) sits rightmost
+        var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(24, 4, 24, 24) };
+        for (int i = buttons.Count - 1; i >= 0; i--)
         {
             int idx = i;
-            var b = new MacButton(buttons[i], prominent: i == 0) { HorizontalAlignment = HorizontalAlignment.Stretch };
+            var b = new MacButton(buttons[i], prominent: i == 0) { Margin = new Thickness(8, 0, 0, 0) };
             b.Click += () => { _result = idx; Close(); };
-            Grid.SetColumn(b, i * 2);
             footer.Children.Add(b);
         }
-        var footerHost = new Border
-        {
-            Child = footer,
-            Background = dark ? Theme.Gray(0x20) : Theme.Gray(0xF3),
-            BorderBrush = Theme.Window.Separator,
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            CornerRadius = new CornerRadius(0, 0, 7, 7),
-        };
+        var footerHost = footer;
 
         var stack = new StackPanel();
         stack.Children.Add(content);
@@ -112,19 +101,19 @@ public sealed class MacAlert : Window
         var body = new Border
         {
             Width = BodyWidth,
-            CornerRadius = new CornerRadius(8),
-            Background = dark ? Theme.Gray(0x2B) : Theme.Gray(0xFF),
-            BorderBrush = dark ? Theme.Gray(0xFF, 0.08) : Theme.Gray(0x00, 0.1),
-            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Theme.CardRadius),
+            Background = Theme.Surface,
+            BorderBrush = (Brush?)Theme.Line ?? Theme.GlassEdge,
+            BorderThickness = new Thickness(Theme.Line == null ? 0.5 : 1),
             Child = stack,
         };
         Body = body;
         var root = new Grid { Margin = new Thickness(Pad) };
         root.Children.Add(new Border
         {
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(Theme.CardRadius),
             Background = body.Background,
-            Effect = new DropShadowEffect { BlurRadius = 48, ShadowDepth = 12, Direction = 270, Opacity = dark ? 0.5 : 0.22 },
+            Effect = new DropShadowEffect { BlurRadius = 30, ShadowDepth = 10, Direction = 270, Opacity = dark ? 0.5 : 0.16 },
         });
         root.Children.Add(body);
         Content = root;

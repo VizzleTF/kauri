@@ -1,13 +1,14 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Kauri.Core;
 using Microsoft.Win32;
 
 namespace Kauri.UI;
 
 /// <summary>
-/// Windows 11 flavoured palette. Layout follows Clipy for Mac; typography, colours and
-/// controls follow Fluent so the app feels at home on Windows.
+/// The greekbot design system shared with Tremithia: monochrome accent, grey ground,
+/// flat cards, capsule buttons. Two looks (Ledger Glass, Onyx), light and dark follow Windows.
 /// </summary>
 public static class Theme
 {
@@ -31,11 +32,11 @@ public static class Theme
 
     public static void Watch()
     {
+        AppSettings.Changed += n => { if (n == nameof(AppSettings.Look)) Changed?.Invoke(); };
         SystemEvents.UserPreferenceChanged += (_, e) =>
         {
             if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)
             {
-                _accent = null;
                 Application.Current?.Dispatcher.BeginInvoke(() => Changed?.Invoke());
             }
         };
@@ -57,32 +58,80 @@ public static class Theme
 
     public static SolidColorBrush Gray(byte v, double a = 1) => Brush(v, v, v, a);
 
-    // ---- Accent (the user's Windows accent colour) ----
-    static Color? _accent;
+    // ---- Look (greekbot design tokens, as in Tremithia's styles.css) ----
 
-    public static Color AccentColor
+    static AppLook Look => AppSettings.Shared.Look;
+    static bool Onyx => Look == AppLook.Onyx;
+
+    /// <summary>Redraw every window after the look changes in Settings.</summary>
+    public static void Refresh() => Application.Current?.Dispatcher.BeginInvoke(() => Changed?.Invoke());
+
+    static Color Rgb(uint rgb, double a = 1) => Color.FromArgb((byte)Math.Round(a * 255), (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    static SolidColorBrush Hex(uint rgb, double a = 1) => Brush(Rgb(rgb, a));
+
+    /// <summary>Picks a token by look and appearance: Ledger light, Ledger dark, Onyx light, Onyx dark.</summary>
+    static T Pick<T>(T ledgerLight, T ledgerDark, T onyxLight, T onyxDark) =>
+        Onyx ? (IsDark ? onyxDark : onyxLight) : (IsDark ? ledgerDark : ledgerLight);
+
+    public static SolidColorBrush Bg => Pick(Hex(0xF2F2F7), Hex(0x000000), Hex(0xF2F2F4), Hex(0x000000));
+    public static SolidColorBrush Surface => Pick(Hex(0xFFFFFF), Hex(0x1C1C1E), Hex(0xFFFFFF), Hex(0x111113));
+    public static SolidColorBrush Surface2 => Pick(Hex(0x767680, .12), Hex(0x767680, .26), Hex(0xEFEFF2), Hex(0x1F1F22));
+    public static SolidColorBrush Text => IsDark ? Hex(0xFFFFFF) : Hex(0x000000);
+    public static SolidColorBrush Text2 => Pick(Hex(0x636366), Hex(0xA1A1A8), Hex(0x636366), Hex(0x8A8A8E));
+    public static SolidColorBrush Text3 => Pick(Hex(0xB4B4B9), Hex(0x5A5A5F), Hex(0xC7C7CC), Hex(0x48484A));
+    public static SolidColorBrush Sep => Pick(Hex(0x3C3C43, .18), Hex(0x787880, .36), Hex(0x000000, .08), Hex(0xFFFFFF, .08));
+    public static SolidColorBrush AccentSoft => Pick(Hex(0x000000, .07), Hex(0xFFFFFF, .1), Hex(0x000000, .06), Hex(0xFFFFFF, .1));
+    public static SolidColorBrush Ok => Pick(Hex(0x1E7B34), Hex(0x30D158), Hex(0x1E7B34), Hex(0x34C759));
+    public static SolidColorBrush Bad => Pick(Hex(0xD70015), Hex(0xFF6961), Hex(0xC4161C), Hex(0xFF6961));
+    public static SolidColorBrush BadSoft => Pick(Hex(0xD70015, .1), Hex(0xFF6961, .18), Hex(0xFCECEC), Hex(0xFF6961, .12));
+    public static SolidColorBrush Track => Pick(Hex(0xE3E3E8), Hex(0x39393D), Hex(0xE4E4E8), Hex(0x2A2A2E));
+    public static SolidColorBrush Switch => IsDark ? Hex(0x30D158) : Hex(0x34C759);
+    public static SolidColorBrush Hover => IsDark ? Hex(0xFFFFFF, .05) : Hex(0x000000, .05);
+    public static SolidColorBrush Press => IsDark ? Hex(0xFFFFFF, .09) : Hex(0x000000, .09);
+    /// <summary>Hover on a soft (surface-2) button: text at 14%.</summary>
+    public static SolidColorBrush SoftHover => IsDark ? Hex(0xFFFFFF, .14) : Hex(0x000000, .14);
+    public static SolidColorBrush Pill => Pick(Hex(0x000000, .07), Hex(0xFFFFFF, .12), Hex(0x000000), Hex(0xFFFFFF, .14));
+    public static SolidColorBrush PillFg => Onyx ? Hex(0xFFFFFF) : Text;
+    public static SolidColorBrush SegOn => Pick(Hex(0xFFFFFF), Hex(0x636366), Hex(0xFFFFFF), Hex(0x3A3A3E));
+    /// <summary>Onyx draws a hairline edge around every surface; Ledger cards sit flat.</summary>
+    public static SolidColorBrush? Line => Onyx ? (IsDark ? Hex(0xFFFFFF, .07) : Hex(0x000000, .05)) : null;
+    public static SolidColorBrush GlassEdge => IsDark ? Hex(0x000000, .6) : Hex(0x000000, .14);
+
+    public static double CardRadius => Onyx ? 18 : 20;
+    public const double InRadius = 14;
+    public const double SmallRadius = 10;
+    public const double PillRadius = 999;
+
+    /// <summary>Onyx's warm light at the top left of a window, or null.</summary>
+    public static Brush? Glow
     {
         get
         {
-            if (_accent is Color c) return c;
-            c = Color.FromRgb(0x00, 0x78, 0xD4);
-            try
+            if (!Onyx) return null;
+            var b = new RadialGradientBrush
             {
-                using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent");
-                if (k?.GetValue("AccentColorMenu") is int abgr)
-                    c = Color.FromRgb((byte)(abgr & 0xFF), (byte)((abgr >> 8) & 0xFF), (byte)((abgr >> 16) & 0xFF));
-            }
-            catch { }
-            _accent = c;
-            return c;
+                Center = new Point(0.22, -0.08),
+                GradientOrigin = new Point(0.22, -0.08),
+                RadiusX = 0.6,
+                RadiusY = 0.4,
+                GradientStops =
+                {
+                    new GradientStop(IsDark ? Rgb(0xD6C4AA, .3) : Rgb(0xBEA887, .2), 0),
+                    new GradientStop(IsDark ? Rgb(0xD6C4AA, 0) : Rgb(0xBEA887, 0), 0.62),
+                },
+            };
+            b.Freeze();
+            return b;
         }
     }
 
-    /// <summary>Accent for fills: in dark mode Windows uses a lighter tint of the accent.</summary>
-    public static Color AccentFillColor => IsDark ? Mix(AccentColor, Colors.White, 0.38) : AccentColor;
-    public static SolidColorBrush Accent => Brush(AccentFillColor);
+    // ---- Accent: monochrome, colour carries meaning only ----
+
+    public static Color AccentColor => IsDark ? Colors.White : Colors.Black;
+    public static Color AccentFillColor => AccentColor;
+    public static SolidColorBrush Accent => Brush(AccentColor);
     public static SolidColorBrush ControlAccent => Accent;
-    public static SolidColorBrush AccentPressed => Brush(Mix(AccentFillColor, IsDark ? Colors.Black : Colors.White, 0.2));
+    public static SolidColorBrush AccentPressed => Brush(Mix(AccentColor, IsDark ? Colors.Black : Colors.White, 0.2));
     public static Brush OnAccent => IsDark ? Brushes.Black : Brushes.White;
 
     public static Color Mix(Color a, Color b, double t) => Color.FromRgb(
@@ -127,47 +176,47 @@ public static class Theme
     }
 
     // ---- Text ----
-    public static Brush TextPrimary => IsDark ? Gray(0xFF) : Gray(0x00, 0.894);
-    public static Brush TextSecondary => IsDark ? Gray(0xFF, 0.786) : Gray(0x00, 0.62);
-    public static Brush TextTertiary => IsDark ? Gray(0xFF, 0.545) : Gray(0x00, 0.447);
-    public static Brush TextDisabled => IsDark ? Gray(0xFF, 0.363) : Gray(0x00, 0.361);
+    public static Brush TextPrimary => Text;
+    public static Brush TextSecondary => Text2;
+    public static Brush TextTertiary => Text3;
+    public static Brush TextDisabled => Text3;
 
-    // ---- Menu palette (Windows 11 flyout) ----
+    // ---- Menu palette (the .menu popover) ----
     public static class Menu
     {
-        public static Brush Background => IsDark ? Gray(0x2C) : Gray(0xF9);
+        public static Brush Background => Surface;
         public static Brush Text => TextPrimary;
         public static Brush Disabled => TextDisabled;
         public static Brush Secondary => TextSecondary;
-        public static Brush Separator => IsDark ? Gray(0xFF, 0.0837) : Gray(0x00, 0.0803);
-        public static Brush Hover => IsDark ? Gray(0xFF, 0.0605) : Gray(0x00, 0.0373);
+        public static Brush Separator => Sep;
+        public static Brush Hover => Theme.Hover;
         public static Brush OpenSubmenuHighlight => Hover;
-        public static Brush Border => IsDark ? Gray(0x00, 0.4) : Gray(0x00, 0.14);
-        public static Brush InnerBorder => IsDark ? Gray(0xFF, 0.07) : Gray(0xFF, 0.0);
+        public static Brush Border => GlassEdge;
+        public static Brush InnerBorder => (Brush?)Line ?? Brushes.Transparent;
     }
 
     // ---- Window palette ----
     public static class Window
     {
-        public static Brush Background => IsDark ? Gray(0x20) : Gray(0xF3);
-        public static Brush Card => IsDark ? Gray(0xFF, 0.051) : Gray(0xFF, 0.7);
-        public static Brush CardBorder => IsDark ? Gray(0x00, 0.1) : Gray(0x00, 0.0578);
-        public static Brush Separator => IsDark ? Gray(0xFF, 0.0837) : Gray(0x00, 0.0803);
+        public static Brush Background => Bg;
+        public static Brush Card => Surface;
+        public static Brush CardBorder => (Brush?)Line ?? Brushes.Transparent;
+        public static Brush Separator => Sep;
     }
 
-    // ---- Control palette (Fluent) ----
+    // ---- Control palette: soft fills, no borders ----
     public static class Control
     {
-        public static Brush Fill => IsDark ? Gray(0xFF, 0.0605) : Gray(0xFF, 0.7);
-        public static Brush FillHover => IsDark ? Gray(0xFF, 0.0837) : Gray(0xF9, 0.5);
-        public static Brush FillPressed => IsDark ? Gray(0xFF, 0.0326) : Gray(0xF9, 0.3);
-        public static Brush FillDisabled => IsDark ? Gray(0xFF, 0.0419) : Gray(0xF9, 0.3);
-        public static Brush InputFill => IsDark ? Gray(0xFF, 0.0605) : Gray(0xFF, 0.7);
-        public static Brush InputFillFocused => IsDark ? Gray(0x1F, 0.7) : Gray(0xFF);
-        public static Brush Border => IsDark ? Gray(0xFF, 0.0698) : Gray(0x00, 0.0578);
-        public static Brush BorderBottom => IsDark ? Gray(0xFF, 0.0465) : Gray(0x00, 0.1622);
-        public static Brush InputBottom => IsDark ? Gray(0xFF, 0.5442) : Gray(0x00, 0.4458);
-        public static Brush StrongBorder => IsDark ? Gray(0xFF, 0.5442) : Gray(0x00, 0.4458);
-        public static Brush CheckFill => IsDark ? Gray(0x00, 0.1) : Gray(0x00, 0.0241);
+        public static Brush Fill => Surface2;
+        public static Brush FillHover => SoftHover;
+        public static Brush FillPressed => Press;
+        public static Brush FillDisabled => Surface2;
+        public static Brush InputFill => Surface2;
+        public static Brush InputFillFocused => Surface;
+        public static Brush Border => Brushes.Transparent;
+        public static Brush BorderBottom => Brushes.Transparent;
+        public static Brush InputBottom => Brushes.Transparent;
+        public static Brush StrongBorder => Text3;
+        public static Brush CheckFill => Brushes.Transparent;
     }
 }

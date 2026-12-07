@@ -8,16 +8,16 @@ using Kauri.Core;
 
 namespace Kauri.UI;
 
-public enum SettingsPane { General, Menu, Type, Exclude, Shortcuts, Sync, Beta, About }
+public enum SettingsPane { General, Menu, Type, Exclude, Shortcuts, Sync, Appearance, Beta, About }
 
-/// <summary>Port of Clipy's Settings window (sindresorhus/Settings toolbar style + SwiftUI panes).</summary>
+/// <summary>Settings window: a sidebar of panes with a pill on the current one, cards on the grey ground.</summary>
 public sealed class SettingsWindow : MacWindow
 {
-    public const double BodyWidth = SettingsLayout.ContentWidth + 56;
-    public const double ToolbarHeight = 72;
+    public const double SidebarWidth = 232;
+    public const double BodyWidth = SidebarWidth + SettingsLayout.ContentWidth + 48;
+    public const double BodyHeight = 640;
     static SettingsWindow? _shared;
 
-    // Segoe Fluent Icons glyphs standing in for Clipy's SF Symbols.
     static readonly (SettingsPane Pane, string Title, string Glyph)[] Panes =
     {
         (SettingsPane.General, "General", "\uE713"),
@@ -26,29 +26,29 @@ public sealed class SettingsWindow : MacWindow
         (SettingsPane.Exclude, "Exclude", "\uE733"),
         (SettingsPane.Shortcuts, "Shortcuts", "\uE765"),
         (SettingsPane.Sync, "Sync", "\uE895"),
+        (SettingsPane.Appearance, "Appearance", "\uE790"),
         (SettingsPane.Beta, "Beta", "\uEA80"),
         (SettingsPane.About, "About", "\uE946"),
     };
 
     SettingsPane _pane;
     readonly Grid _layout = new();
-    readonly Canvas _toolbar = new() { Height = ToolbarHeight };
-    readonly Border _toolbarLine = new() { Height = 1, VerticalAlignment = VerticalAlignment.Top };
-    readonly ContentControl _paneHost = new() { Focusable = false };
+    readonly StackPanel _nav = new() { Margin = new Thickness(12, 4, 12, 24) };
+    readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
+    readonly ContentControl _paneHost = new() { Focusable = false, HorizontalAlignment = HorizontalAlignment.Left };
 
     public SettingsWindow(SettingsPane pane = SettingsPane.General) : base(minimizable: false, zoomable: false)
     {
         _pane = pane;
         ShowInTaskbar = true;
-        _layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(ToolbarHeight) });
-        _layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1) });
-        _layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _layout.Children.Add(_toolbar);
-        Grid.SetRow(_toolbarLine, 1);
-        _layout.Children.Add(_toolbarLine);
-        Grid.SetRow(_paneHost, 2);
-        _layout.Children.Add(_paneHost);
+        _layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(SidebarWidth) });
+        _layout.ColumnDefinitions.Add(new ColumnDefinition());
+        _layout.Children.Add(_nav);
+        _scroll.Content = _paneHost;
+        Grid.SetColumn(_scroll, 1);
+        _layout.Children.Add(_scroll);
         _layout.Width = BodyWidth;
+        _layout.Height = BodyHeight;
         BodyContent = _layout;
         SizeToContent = SizeToContent.WidthAndHeight;
         KeyDown += (_, e) =>
@@ -81,57 +81,67 @@ public sealed class SettingsWindow : MacWindow
 
     void Rebuild()
     {
-        BuildToolbar();
+        BuildNav();
         _paneHost.Content = BuildPane(_pane);
+        _scroll.ScrollToTop();
     }
 
     public void Show(SettingsPane pane, bool initial = false)
     {
         _pane = pane;
-        MacTitle = AppInfo.DisplayName + " Settings – " + Panes.First(p => p.Pane == pane).Title;
-        if (!initial) Rebuild();
-        else { BuildToolbar(); _paneHost.Content = BuildPane(pane); }
+        MacTitle = AppInfo.DisplayName + " Settings";
+        Rebuild();
     }
 
     bool Dark => IsDarkAppearance;
 
-    void BuildToolbar()
+    /// <summary>For renders: grow to the whole pane instead of scrolling.</summary>
+    public void DevUnclip()
     {
-        _toolbarLine.Background = Theme.Window.Separator;
-        _toolbar.Children.Clear();
-        const double itemW = 64, gap = 4;
-        double total = Panes.Length * itemW + (Panes.Length - 1) * gap;
-        double x = (BodyWidth - total) / 2;
-        foreach (var (pane, title, glyph) in Panes)
-        {
-            bool selected = pane == _pane;
-            var item = new Grid { Width = itemW, Height = 60, Background = Brushes.Transparent, Cursor = Cursors.Hand };
-            var bg = new Border { CornerRadius = new CornerRadius(6), Background = selected ? Theme.Control.Fill : Brushes.Transparent };
-            if (selected) bg.BorderBrush = Mac.ElevationBorder();
-            bg.BorderThickness = new Thickness(selected ? 1 : 0);
-            item.Children.Add(bg);
-            var icon = Mac.Icon(glyph, 20, selected ? Theme.Accent : Theme.TextSecondary);
-            icon.VerticalAlignment = VerticalAlignment.Top;
-            icon.Margin = new Thickness(0, 9, 0, 0);
-            item.Children.Add(icon);
-            var label = Mac.Text(title, 11, selected ? Theme.TextPrimary : Theme.TextSecondary, selected ? FontWeights.SemiBold : FontWeights.Normal);
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            label.VerticalAlignment = VerticalAlignment.Top;
-            label.Margin = new Thickness(0, 35, 0, 0);
-            item.Children.Add(label);
-            if (selected)
-                item.Children.Add(new Border { Width = 16, Height = 3, CornerRadius = new CornerRadius(1.5), Background = Theme.Accent, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 1) });
-            item.MouseEnter += (_, _) => { if (!selected) bg.Background = Theme.Control.FillHover; };
-            item.MouseLeave += (_, _) => { if (!selected) bg.Background = Brushes.Transparent; };
-            item.MouseLeftButtonUp += (_, e) => { e.Handled = true; Show(pane); };
-            item.MouseLeftButtonDown += (_, e) => e.Handled = true;
-            Canvas.SetLeft(item, x);
-            Canvas.SetTop(item, 6);
-            _toolbar.Children.Add(item);
-            x += itemW + gap;
-        }
+        _layout.Height = double.NaN;
+        _layout.MinHeight = BodyHeight;
+        _scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
     }
 
+    static string PaneTitle(SettingsPane pane) => Panes.First(p => p.Pane == pane).Title;
+
+    void BuildNav()
+    {
+        _nav.Children.Clear();
+        _nav.Children.Add(new TextBlock
+        {
+            Text = "Settings",
+            FontFamily = Theme.Font,
+            FontSize = 26,
+            FontWeight = FontWeights.Bold,
+            Foreground = Theme.TextPrimary,
+            Margin = new Thickness(12, 16, 0, 14),
+        });
+        foreach (var (pane, title, glyph) in Panes)
+        {
+            bool on = pane == _pane;
+            var row = new Border
+            {
+                Height = 38,
+                Margin = new Thickness(0, 0, 0, 1),
+                CornerRadius = new CornerRadius(Theme.SmallRadius),
+                Background = on ? Theme.Pill : Brushes.Transparent,
+                Cursor = Cursors.Hand,
+            };
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+            sp.Children.Add(Mac.Icon(glyph, 16, on ? Theme.PillFg : Theme.TextSecondary));
+            var label = Mac.Text(title, 13, on ? Theme.PillFg : Theme.TextPrimary, on ? FontWeights.SemiBold : FontWeights.Normal);
+            label.Margin = new Thickness(12, 0, 0, 1);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            sp.Children.Add(label);
+            row.Child = sp;
+            row.MouseEnter += (_, _) => { if (!on) row.Background = Theme.Hover; };
+            row.MouseLeave += (_, _) => { if (!on) row.Background = Brushes.Transparent; };
+            row.MouseLeftButtonUp += (_, e) => { e.Handled = true; Show(pane); };
+            row.MouseLeftButtonDown += (_, e) => e.Handled = true;
+            _nav.Children.Add(row);
+        }
+    }
 
     // ---------------- Panes ----------------
 
@@ -139,18 +149,25 @@ public sealed class SettingsWindow : MacWindow
 
     static void Set(string name, Action<AppSettings> a) => AppSettings.Update(name, a);
 
-    MacCheckBox Check(string title, bool value, string name, Action<AppSettings, bool> set)
-    {
-        var cb = new MacCheckBox(title, value);
-        cb.Changed += v => Set(name, s => set(s, v));
-        return cb;
-    }
+    static SettingRow Toggle(string title, bool value, string name, Action<AppSettings, bool> set, string? sub = null) =>
+        SettingsLayout.Toggle(title, sub, value, v => Set(name, s => set(s, v)));
+
+    static SettingRow Row(string title, FrameworkElement control, string? sub = null) => SettingsLayout.Row(title, sub, control);
+
+    static Border Card(string? title, string? note, params FrameworkElement[] rows) => SettingsLayout.Card(title, note, rows);
 
     MacNumberField Number(int value, int min, int max, string name, Action<AppSettings, int> set, string? unit = "items", string? caption = null)
     {
         var f = new MacNumberField(value, min, max, unit, caption);
         f.ValueChanged += v => Set(name, s => set(s, v));
         return f;
+    }
+
+    /// <summary>A switch that enables the rows that depend on it.</summary>
+    static void Enables(SettingRow master, params UIElement[] dependents)
+    {
+        foreach (var d in dependents) d.IsEnabled = master.Switch!.IsOn;
+        master.Switch!.Changed += v => { foreach (var d in dependents) d.IsEnabled = v; };
     }
 
     FrameworkElement BuildPane(SettingsPane pane)
@@ -186,19 +203,19 @@ public sealed class SettingsWindow : MacWindow
         SettingsPane.Type => TypePane(),
         SettingsPane.Exclude => ExcludePane(),
         SettingsPane.Shortcuts => ShortcutsPane(),
-        SettingsPane.Sync => new SyncPane(Dark),
+        SettingsPane.Sync => SettingsLayout.Page("Sync", "Snippets, folders and, if you want, text history on all your PCs and Macs, encrypted on this PC first.", new SyncPane(Dark)),
+        SettingsPane.Appearance => AppearancePane(),
         SettingsPane.Beta => BetaPane(),
         _ => AboutPane(),
     };
 
     FrameworkElement General()
     {
-        bool d = Dark;
         var periodic = new MacPopUp(Enum.GetValues<HistoryClearInterval>().Select(v => new PopUpOption(v, IntervalTitle(v))).ToList(), S.HistoryClearInterval);
         periodic.SelectionChanged += v => Set(nameof(S.HistoryClearInterval), s => s.HistoryClearInterval = (HistoryClearInterval)v);
-        periodic.IsEnabled = S.ClearsHistoryPeriodically;
-        var periodicCheck = Check("Clear History Periodically", S.ClearsHistoryPeriodically, nameof(S.ClearsHistoryPeriodically), (s, v) => s.ClearsHistoryPeriodically = v);
-        periodicCheck.Changed += v => periodic.IsEnabled = v;
+        var periodicRow = Row("Interval", periodic);
+        var periodicToggle = Toggle("Clear history periodically", S.ClearsHistoryPeriodically, nameof(S.ClearsHistoryPeriodically), (s, v) => s.ClearsHistoryPeriodically = v);
+        Enables(periodicToggle, periodicRow);
 
         var sort = new MacPopUp(new[] { new PopUpOption(false, "Date Created"), new PopUpOption(true, "Last Used") }, S.ReordersClipsAfterPasting);
         sort.SelectionChanged += v => Set(nameof(S.ReordersClipsAfterPasting), s => s.ReordersClipsAfterPasting = (bool)v);
@@ -212,25 +229,21 @@ public sealed class SettingsWindow : MacWindow
         }, S.StatusItemDisplayMode);
         icon.SelectionChanged += v => Set(nameof(S.StatusItemDisplayMode), s => s.StatusItemDisplayMode = (int)v);
 
-        var login = Check("Launch on Login", S.LaunchAtLogin, nameof(S.LaunchAtLogin), (s, v) => s.LaunchAtLogin = v);
-        login.Changed += LoginItem.Apply;
+        var login = Toggle("Launch on login", S.LaunchAtLogin, nameof(S.LaunchAtLogin), (s, v) => s.LaunchAtLogin = v);
+        login.Switch!.Changed += LoginItem.Apply;
 
-        var sections = new List<SettingsSection>
-        {
-            Section("Behavior:", true,
-                new SettingsItem(ItemKind.CheckBox, login),
-                new SettingsItem(ItemKind.CheckBox, Check("Paste automatically after selection", S.PastesAutomatically, nameof(S.PastesAutomatically), (s, v) => s.PastesAutomatically = v))),
-            Section("History limit:", false,
-                new SettingsItem(ItemKind.NumberField, Number(S.MaximumHistoryCount, 1, 1000, nameof(S.MaximumHistoryCount), (s, v) => s.MaximumHistoryCount = v))),
-            Section("Sort history by:", true, new SettingsItem(ItemKind.PopUp, sort)),
-            Section("Automatic History Deletion", true,
-                new SettingsItem(ItemKind.CheckBox, Check($"Clear history when {AppInfo.Name} quits", S.ClearsHistoryOnQuit, nameof(S.ClearsHistoryOnQuit), (s, v) => s.ClearsHistoryOnQuit = v)),
-                new SettingsItem(ItemKind.CheckBox, periodicCheck),
-                new SettingsItem(ItemKind.PopUp, periodic, 28),
-                SettingsLayout.Description($"Clears all history at the selected interval while {AppInfo.Name} is running. Snippets are not deleted.", d)),
-            Section("Tray icon:", false, new SettingsItem(ItemKind.PopUp, icon)),
-        };
-        return SettingsLayout.Build(sections, d);
+        return SettingsLayout.Page("General", null,
+            Card("Behavior", null,
+                login,
+                Toggle("Paste automatically after selection", S.PastesAutomatically, nameof(S.PastesAutomatically), (s, v) => s.PastesAutomatically = v),
+                Row("Tray icon", icon)),
+            Card("History", null,
+                Row("History limit", Number(S.MaximumHistoryCount, 1, 1000, nameof(S.MaximumHistoryCount), (s, v) => s.MaximumHistoryCount = v)),
+                Row("Sort history by", sort)),
+            Card("Automatic deletion", $"Clears all history at the selected interval while {AppInfo.Name} is running. Snippets are not deleted.",
+                Toggle($"Clear history when {AppInfo.Name} quits", S.ClearsHistoryOnQuit, nameof(S.ClearsHistoryOnQuit), (s, v) => s.ClearsHistoryOnQuit = v),
+                periodicToggle,
+                periodicRow));
     }
 
     static string IntervalTitle(HistoryClearInterval v) => v switch
@@ -245,134 +258,103 @@ public sealed class SettingsWindow : MacWindow
         _ => "Every 7 days",
     };
 
-    static SettingsSection Section(string? title, bool divider, params SettingsItem[] items)
-    {
-        var s = new SettingsSection { Title = title, BottomDivider = divider };
-        s.Items.AddRange(items);
-        return s;
-    }
-
     FrameworkElement MenuPane()
     {
-        bool d = Dark;
-        var replace = Check("Replace the previous entry", S.OverwritesDuplicateHistory, nameof(S.OverwritesDuplicateHistory), (s, v) => s.OverwritesDuplicateHistory = v);
-        replace.IsEnabled = S.AllowsDuplicateHistory;
-        var dup = Check("Save duplicate clipboard content", S.AllowsDuplicateHistory, nameof(S.AllowsDuplicateHistory), (s, v) => s.AllowsDuplicateHistory = v);
-        dup.Changed += v => replace.IsEnabled = v;
+        var replace = Toggle("Replace the previous entry", S.OverwritesDuplicateHistory, nameof(S.OverwritesDuplicateHistory), (s, v) => s.OverwritesDuplicateHistory = v);
+        var dup = Toggle("Save duplicate clipboard content", S.AllowsDuplicateHistory, nameof(S.AllowsDuplicateHistory), (s, v) => s.AllowsDuplicateHistory = v);
+        Enables(dup, replace);
 
-        var zero = Check("Start numbering at 0", S.StartsMenuItemTitlesAtZero, nameof(S.StartsMenuItemTitlesAtZero), (s, v) => s.StartsMenuItemTitlesAtZero = v);
-        zero.IsEnabled = S.MarksMenuItemsWithNumbers;
-        var numbers = Check("Mark menu items with numbers", S.MarksMenuItemsWithNumbers, nameof(S.MarksMenuItemsWithNumbers), (s, v) => s.MarksMenuItemsWithNumbers = v);
-        numbers.Changed += v => zero.IsEnabled = v;
+        var zero = Toggle("Start numbering at 0", S.StartsMenuItemTitlesAtZero, nameof(S.StartsMenuItemTitlesAtZero), (s, v) => s.StartsMenuItemTitlesAtZero = v);
+        var numbers = Toggle("Mark menu items with numbers", S.MarksMenuItemsWithNumbers, nameof(S.MarksMenuItemsWithNumbers), (s, v) => s.MarksMenuItemsWithNumbers = v);
+        Enables(numbers, zero);
 
-        var warn = Check("Show a warning before clearing history", S.ShowsClearHistoryAlert, nameof(S.ShowsClearHistoryAlert), (s, v) => s.ShowsClearHistoryAlert = v);
-        warn.IsEnabled = S.ShowsClearHistoryMenuItem;
-        var clear = Check("Add a menu item to clear clipboard history", S.ShowsClearHistoryMenuItem, nameof(S.ShowsClearHistoryMenuItem), (s, v) => s.ShowsClearHistoryMenuItem = v);
-        clear.Changed += v => warn.IsEnabled = v;
+        var warn = Toggle("Show a warning before clearing history", S.ShowsClearHistoryAlert, nameof(S.ShowsClearHistoryAlert), (s, v) => s.ShowsClearHistoryAlert = v);
+        var clear = Toggle("Add a menu item to clear history", S.ShowsClearHistoryMenuItem, nameof(S.ShowsClearHistoryMenuItem), (s, v) => s.ShowsClearHistoryMenuItem = v);
+        Enables(clear, warn);
 
-        var tipRow = new StackPanel { Orientation = Orientation.Horizontal };
-        var maxLabel = Mac.Text("Maximum:", 13, Mac.Label(d));
-        maxLabel.Margin = new Thickness(0, 6, 10, 0);
-        maxLabel.VerticalAlignment = VerticalAlignment.Top;
-        var tipField = Number(S.MaximumToolTipLength, 1, 10000, nameof(S.MaximumToolTipLength), (s, v) => s.MaximumToolTipLength = v, "characters");
-        tipRow.Children.Add(maxLabel);
-        tipRow.Children.Add(tipField);
-        tipRow.IsEnabled = S.ShowsToolTipsOnMenuItems;
-        var tips = Check("Show tooltips on menu items", S.ShowsToolTipsOnMenuItems, nameof(S.ShowsToolTipsOnMenuItems), (s, v) => s.ShowsToolTipsOnMenuItems = v);
-        tips.Changed += v => tipRow.IsEnabled = v;
-        tipRow.IsEnabledChanged += (_, _) => maxLabel.Foreground = tipRow.IsEnabled ? Mac.Label(d) : Mac.DisabledText(d);
+        var tipLength = Row("Maximum tooltip length", Number(S.MaximumToolTipLength, 1, 10000, nameof(S.MaximumToolTipLength), (s, v) => s.MaximumToolTipLength = v, "characters"));
+        var tips = Toggle("Show tooltips on menu items", S.ShowsToolTipsOnMenuItems, nameof(S.ShowsToolTipsOnMenuItems), (s, v) => s.ShowsToolTipsOnMenuItems = v);
+        Enables(tips, tipLength);
 
         var sizeRow = new StackPanel { Orientation = Orientation.Horizontal };
-        sizeRow.Children.Add(Number(S.ThumbnailWidth, 1, 512, nameof(S.ThumbnailWidth), (s, v) => s.ThumbnailWidth = v, "px", "Width"));
+        sizeRow.Children.Add(Number(S.ThumbnailWidth, 1, 512, nameof(S.ThumbnailWidth), (s, v) => s.ThumbnailWidth = v, null, "Width"));
         var hField = Number(S.ThumbnailHeight, 1, 512, nameof(S.ThumbnailHeight), (s, v) => s.ThumbnailHeight = v, "px", "Height");
-        hField.Margin = new Thickness(12, 0, 0, 0);
+        hField.Margin = new Thickness(8, 0, 0, 0);
         sizeRow.Children.Add(hField);
-        sizeRow.IsEnabled = S.ShowsImagesInMenu;
-        var images = Check("Show images", S.ShowsImagesInMenu, nameof(S.ShowsImagesInMenu), (s, v) => s.ShowsImagesInMenu = v);
-        images.Changed += v => sizeRow.IsEnabled = v;
+        var size = Row("Image size", sizeRow);
+        var images = Toggle("Show images", S.ShowsImagesInMenu, nameof(S.ShowsImagesInMenu), (s, v) => s.ShowsImagesInMenu = v);
+        Enables(images, size);
 
-        var sections = new List<SettingsSection>
-        {
-            Section("History items shown at the top level:", false,
-                new SettingsItem(ItemKind.NumberField, Number(S.InlineMenuItemLimit, 0, 100, nameof(S.InlineMenuItemLimit), (s, v) => s.InlineMenuItemLimit = v)),
-                SettingsLayout.Description("Additional history is grouped into folders. Set to 0 to group all history into folders.", d)),
-            Section("Items per folder:", false,
-                new SettingsItem(ItemKind.NumberField, Number(S.FolderMenuItemLimit, 1, 100, nameof(S.FolderMenuItemLimit), (s, v) => s.FolderMenuItemLimit = v))),
-            Section("Maximum displayed text length:", true,
-                new SettingsItem(ItemKind.NumberField, Number(S.MaximumMenuItemTitleLength, 1, 1000, nameof(S.MaximumMenuItemTitleLength), (s, v) => s.MaximumMenuItemTitleLength = v, "characters"))),
-            Section("Clipboard History:", true,
-                new SettingsItem(ItemKind.CheckBox, dup),
-                new SettingsItem(ItemKind.CheckBox, replace, 28)),
-            Section("Menu Items:", true,
-                new SettingsItem(ItemKind.CheckBox, Check("Show icons in menu items", S.ShowsIconsInMenu, nameof(S.ShowsIconsInMenu), (s, v) => s.ShowsIconsInMenu = v)),
-                new SettingsItem(ItemKind.CheckBox, numbers),
-                new SettingsItem(ItemKind.CheckBox, zero, 28),
-                new SettingsItem(ItemKind.CheckBox, Check("Use number keys as shortcuts", S.AddsNumericKeyEquivalents, nameof(S.AddsNumericKeyEquivalents), (s, v) => s.AddsNumericKeyEquivalents = v)),
-                new SettingsItem(ItemKind.CheckBox, Check("Show snippets above history", S.ShowsSnippetsAboveHistory, nameof(S.ShowsSnippetsAboveHistory), (s, v) => s.ShowsSnippetsAboveHistory = v))),
-            Section("Clear History:", true,
-                new SettingsItem(ItemKind.CheckBox, clear),
-                new SettingsItem(ItemKind.CheckBox, warn, 28)),
-            Section("Tooltips:", true,
-                new SettingsItem(ItemKind.CheckBox, tips),
-                new SettingsItem(ItemKind.NumberField, tipRow, 28)),
-            Section("Previews:", false,
-                new SettingsItem(ItemKind.CheckBox, images),
-                new SettingsItem(ItemKind.NumberField, sizeRow, 28, 52),
-                new SettingsItem(ItemKind.CheckBox, Check("Show color code preview", S.ShowsColorPreviewInMenu, nameof(S.ShowsColorPreviewInMenu), (s, v) => s.ShowsColorPreviewInMenu = v))),
-        };
-        return SettingsLayout.Build(sections, d);
+        return SettingsLayout.Page("Menu", null,
+            Card("Layout", "Additional history is grouped into folders. Set the top level to 0 to group all history into folders.",
+                Row("History items at the top level", Number(S.InlineMenuItemLimit, 0, 100, nameof(S.InlineMenuItemLimit), (s, v) => s.InlineMenuItemLimit = v)),
+                Row("Items per folder", Number(S.FolderMenuItemLimit, 1, 100, nameof(S.FolderMenuItemLimit), (s, v) => s.FolderMenuItemLimit = v)),
+                Row("Maximum text length", Number(S.MaximumMenuItemTitleLength, 1, 1000, nameof(S.MaximumMenuItemTitleLength), (s, v) => s.MaximumMenuItemTitleLength = v, "characters"))),
+            Card("Clipboard history", null, dup, replace),
+            Card("Menu items", null,
+                Toggle("Show icons in menu items", S.ShowsIconsInMenu, nameof(S.ShowsIconsInMenu), (s, v) => s.ShowsIconsInMenu = v),
+                numbers,
+                zero,
+                Toggle("Use number keys as shortcuts", S.AddsNumericKeyEquivalents, nameof(S.AddsNumericKeyEquivalents), (s, v) => s.AddsNumericKeyEquivalents = v),
+                Toggle("Show snippets above history", S.ShowsSnippetsAboveHistory, nameof(S.ShowsSnippetsAboveHistory), (s, v) => s.ShowsSnippetsAboveHistory = v)),
+            Card("Clear history", null, clear, warn),
+            Card("Tooltips", null, tips, tipLength),
+            Card("Previews", null,
+                images,
+                size,
+                Toggle("Show color code preview", S.ShowsColorPreviewInMenu, nameof(S.ShowsColorPreviewInMenu), (s, v) => s.ShowsColorPreviewInMenu = v)));
     }
 
     FrameworkElement TypePane()
     {
-        bool d = Dark;
-        MacCheckBox T(string title, string key) => Check(title, S.IsTypeEnabled(key), nameof(S.PasteboardTypes), (s, v) => s.PasteboardTypes[key] = v);
-        var sections = new List<SettingsSection>
-        {
-            Section("Save to History:", true,
-                new SettingsItem(ItemKind.CheckBox, T("Plain Text", ClipTypes.String)),
-                new SettingsItem(ItemKind.CheckBox, T("Rich Text Format (RTF)", ClipTypes.Rtf)),
-                new SettingsItem(ItemKind.CheckBox, T("PDF", ClipTypes.Pdf)),
-                new SettingsItem(ItemKind.CheckBox, T("Files", ClipTypes.Filenames)),
-                new SettingsItem(ItemKind.CheckBox, T("URL", ClipTypes.Url)),
-                new SettingsItem(ItemKind.CheckBox, T("Images", ClipTypes.Image)),
-                new SettingsItem(ItemKind.CheckBox, T("HTML", ClipTypes.Html))),
-            Section(null, false,
-                new SettingsItem(ItemKind.CheckBox, Check("Do not save content marked as confidential to history", S.IgnoresConcealedPasteboardTypes, nameof(S.IgnoresConcealedPasteboardTypes), (s, v) => s.IgnoresConcealedPasteboardTypes = v)),
-                SettingsLayout.Description("Some apps, such as password managers, mark sensitive content as confidential.", d)),
-        };
-        return SettingsLayout.Build(sections, d);
+        SettingRow T(string title, string key) => Toggle(title, S.IsTypeEnabled(key), nameof(S.PasteboardTypes), (s, v) => s.PasteboardTypes[key] = v);
+        return SettingsLayout.Page("Type", null,
+            Card("Save to history", null,
+                T("Plain Text", ClipTypes.String),
+                T("Rich Text Format (RTF)", ClipTypes.Rtf),
+                T("PDF", ClipTypes.Pdf),
+                T("Files", ClipTypes.Filenames),
+                T("URL", ClipTypes.Url),
+                T("Images", ClipTypes.Image),
+                T("HTML", ClipTypes.Html)),
+            Card("Privacy", null,
+                Toggle("Skip content marked as confidential", S.IgnoresConcealedPasteboardTypes, nameof(S.IgnoresConcealedPasteboardTypes), (s, v) => s.IgnoresConcealedPasteboardTypes = v,
+                    "Password managers and some other apps mark sensitive content as confidential.")));
     }
 
-    FrameworkElement ExcludePane() => new ExcludedAppsView(Dark);
+    FrameworkElement ExcludePane() => SettingsLayout.Page("Exclude", $"{AppInfo.Name} does not save what you copy in these apps.", new ExcludedAppsView(Dark));
 
     FrameworkElement ShortcutsPane()
     {
-        bool d = Dark;
         MacShortcutRecorder R(KeyCombo? combo, HotKeyAction action, bool canClear = true)
         {
-            var r = new MacShortcutRecorder(combo, canClear, width: 300);
+            var r = new MacShortcutRecorder(combo, canClear, width: 240);
             r.Changed += c => HotKeyService.Shared.Change(action, c);
             return r;
         }
-        var sections = new List<SettingsSection>
-        {
-            Section("Main Menu:", false, new SettingsItem(ItemKind.Recorder, R(S.MainKeyCombo, HotKeyAction.Main))),
-            Section("History:", false, new SettingsItem(ItemKind.Recorder, R(S.HistoryKeyCombo, HotKeyAction.History))),
-            Section("Snippets:", true, new SettingsItem(ItemKind.Recorder, R(S.SnippetKeyCombo, HotKeyAction.Snippet))),
-            Section("Clear History:", false, new SettingsItem(ItemKind.Recorder, R(S.ClearHistoryKeyCombo, HotKeyAction.ClearHistory))),
-            Section("Edit Snippets:", true, new SettingsItem(ItemKind.Recorder, R(S.EditSnippetsKeyCombo, HotKeyAction.EditSnippets))),
-            Section("Open Settings", false,
-                new SettingsItem(ItemKind.Recorder, R(S.SettingsKeyCombo, HotKeyAction.Settings, canClear: false)),
-                SettingsLayout.Description("To keep Settings accessible even if you cannot open the menu, this shortcut can be changed but cannot be removed.", d)),
-        };
-        return SettingsLayout.Build(sections, d, minTitleWidth: 150);
+        return SettingsLayout.Page("Shortcuts", null,
+            Card("Menus", null,
+                Row("Main menu", R(S.MainKeyCombo, HotKeyAction.Main)),
+                Row("History", R(S.HistoryKeyCombo, HotKeyAction.History)),
+                Row("Snippets", R(S.SnippetKeyCombo, HotKeyAction.Snippet))),
+            Card("Actions", "To keep Settings reachable even if you cannot open the menu, its shortcut can be changed but not removed.",
+                Row("Clear history", R(S.ClearHistoryKeyCombo, HotKeyAction.ClearHistory)),
+                Row("Edit snippets", R(S.EditSnippetsKeyCombo, HotKeyAction.EditSnippets)),
+                Row("Open Settings", R(S.SettingsKeyCombo, HotKeyAction.Settings, canClear: false))));
+    }
+
+    FrameworkElement AppearancePane()
+    {
+        var look = new MacSegmented(new[] { ("Ledger Glass", (object)AppLook.Ledger), ("Onyx", AppLook.Onyx) }, S.Look);
+        look.SelectionChanged += v => Set(nameof(S.Look), s => s.Look = (AppLook)v);
+        return SettingsLayout.Page("Appearance", "Light and dark follow Windows.",
+            Card("Theme", "Ledger Glass: flat cards on a grey ground. Onyx: black and white with a warm light at the top and a hairline edge on every surface.",
+                Row("Look", look)));
     }
 
     FrameworkElement BetaPane()
     {
-        bool d = Dark;
-        MacPopUp Modifier(int value, string name, Action<AppSettings, int> set, bool enabled)
+        SettingRow Modifier(string title, bool on, string onName, Action<AppSettings, bool> setOn, int value, string name, Action<AppSettings, int> set, out SettingRow keyRow)
         {
             var p = new MacPopUp(new[]
             {
@@ -380,80 +362,64 @@ public sealed class SettingsWindow : MacWindow
                 new PopUpOption(2, "Win"), new PopUpOption(3, "Alt"),
             }, value);
             p.SelectionChanged += v => Set(name, s => set(s, (int)v));
-            p.IsEnabled = enabled;
-            return p;
+            keyRow = Row("Key", p);
+            var t = Toggle(title, on, onName, setOn);
+            Enables(t, keyRow);
+            return t;
         }
-        var p1 = Modifier(S.PlainTextPasteModifier, nameof(S.PlainTextPasteModifier), (s, v) => s.PlainTextPasteModifier = v, S.PastesPlainTextWithModifier);
-        var p2 = Modifier(S.HistoryDeletionModifier, nameof(S.HistoryDeletionModifier), (s, v) => s.HistoryDeletionModifier = v, S.DeletesHistoryWithModifier);
-        var p3 = Modifier(S.PasteAndDeleteHistoryModifier, nameof(S.PasteAndDeleteHistoryModifier), (s, v) => s.PasteAndDeleteHistoryModifier = v, S.PastesAndDeletesHistoryWithModifier);
-        var c1 = Check("Paste as plain text", S.PastesPlainTextWithModifier, nameof(S.PastesPlainTextWithModifier), (s, v) => s.PastesPlainTextWithModifier = v);
-        c1.Changed += v => p1.IsEnabled = v;
-        var c2 = Check("Delete from history", S.DeletesHistoryWithModifier, nameof(S.DeletesHistoryWithModifier), (s, v) => s.DeletesHistoryWithModifier = v);
-        c2.Changed += v => p2.IsEnabled = v;
-        var c3 = Check("Paste and delete from history", S.PastesAndDeletesHistoryWithModifier, nameof(S.PastesAndDeletesHistoryWithModifier), (s, v) => s.PastesAndDeletesHistoryWithModifier = v);
-        c3.Changed += v => p3.IsEnabled = v;
-        var sections = new List<SettingsSection>
-        {
-            Section("Modifier Key Actions:", false,
-                new SettingsItem(ItemKind.CheckBox, c1), new SettingsItem(ItemKind.PopUp, p1, 28),
-                new SettingsItem(ItemKind.CheckBox, c2), new SettingsItem(ItemKind.PopUp, p2, 28),
-                new SettingsItem(ItemKind.CheckBox, c3), new SettingsItem(ItemKind.PopUp, p3, 28),
-                SettingsLayout.Description("Hold the selected key while choosing a history item to perform the action.", d)),
-        };
-        var stack = new StackPanel();
-        var note = Mac.Text("Beta feature settings may not be preserved after an update.", 13, Mac.Secondary(d));
-        note.HorizontalAlignment = HorizontalAlignment.Center;
-        note.Margin = new Thickness(0, 20, 0, 0);
-        stack.Children.Add(note);
-        stack.Children.Add(SettingsLayout.Build(sections, d));
-        return stack;
+        var c1 = Modifier("Paste as plain text", S.PastesPlainTextWithModifier, nameof(S.PastesPlainTextWithModifier), (s, v) => s.PastesPlainTextWithModifier = v,
+            S.PlainTextPasteModifier, nameof(S.PlainTextPasteModifier), (s, v) => s.PlainTextPasteModifier = v, out var k1);
+        var c2 = Modifier("Delete from history", S.DeletesHistoryWithModifier, nameof(S.DeletesHistoryWithModifier), (s, v) => s.DeletesHistoryWithModifier = v,
+            S.HistoryDeletionModifier, nameof(S.HistoryDeletionModifier), (s, v) => s.HistoryDeletionModifier = v, out var k2);
+        var c3 = Modifier("Paste and delete from history", S.PastesAndDeletesHistoryWithModifier, nameof(S.PastesAndDeletesHistoryWithModifier), (s, v) => s.PastesAndDeletesHistoryWithModifier = v,
+            S.PasteAndDeleteHistoryModifier, nameof(S.PasteAndDeleteHistoryModifier), (s, v) => s.PasteAndDeleteHistoryModifier = v, out var k3);
+        return SettingsLayout.Page("Beta", "Beta settings may not be kept after an update.",
+            Card("Modifier key actions", "Hold the selected key while choosing a history item to perform the action.", c1, k1, c2, k2, c3, k3));
     }
 
     FrameworkElement AboutPane()
     {
-        var stack = new StackPanel { Width = SettingsLayout.ContentWidth, Margin = new Thickness(28, 28, 28, 28) };
         var header = new StackPanel { Orientation = Orientation.Horizontal };
         var icon = new Image { Source = Theme.Image("128"), Width = 64, Height = 64, Margin = new Thickness(0, 0, 16, 0) };
         RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
         header.Children.Add(icon);
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        names.Children.Add(new TextBlock
-        {
-            Text = AppInfo.DisplayName,
-            FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI"),
-            FontSize = 24,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = Theme.TextPrimary,
-        });
-        var ver = Mac.Text("Version " + AppInfo.Version, 13, Theme.TextSecondary);
+        names.Children.Add(Mac.Text(AppInfo.DisplayName, 17, Theme.TextPrimary, FontWeights.SemiBold));
+        var ver = Mac.Text("Version " + AppInfo.Version, 12, Theme.TextSecondary);
         ver.Margin = new Thickness(0, 2, 0, 0);
         names.Children.Add(ver);
         header.Children.Add(names);
-        stack.Children.Add(header);
 
         var desc = Mac.Text("Clipboard history and snippets for Windows. Everything stays on this PC unless you turn on sync, which encrypts your snippets here before it sends them.", 13, Theme.TextPrimary);
         desc.TextWrapping = TextWrapping.Wrap;
-        desc.Margin = new Thickness(0, 20, 0, 0);
-        stack.Children.Add(desc);
-
-        var credit = Mac.Text($"{AppInfo.DisplayName} is a Windows port of {AppInfo.UpstreamName} by the Clipy Project and builds on ClipMenu by Naotaka Morimoto. Both are distributed under the MIT License.", 13, Theme.TextSecondary);
+        desc.LineHeight = 21;
+        desc.Margin = new Thickness(0, 16, 0, 0);
+        var credit = Mac.Text($"{AppInfo.DisplayName} is a Windows port of {AppInfo.UpstreamName} by the Clipy Project and builds on ClipMenu by Naotaka Morimoto. Both are distributed under the MIT License.", 12, Theme.TextSecondary);
         credit.TextWrapping = TextWrapping.Wrap;
-        credit.Margin = new Thickness(0, 12, 0, 0);
-        stack.Children.Add(credit);
+        credit.LineHeight = 17;
+        credit.Margin = new Thickness(0, 10, 0, 0);
+        var top = new StackPanel();
+        top.Children.Add(header);
+        top.Children.Add(desc);
+        top.Children.Add(credit);
 
-        var buttons = new WrapPanel { Margin = new Thickness(0, 20, 0, 0) };
-        void Add(string title, Action act, bool prominent = false)
+        var buttons = new List<MacButton>();
+        MacButton Add(string title, Action act, bool prominent = false)
         {
-            var b = new MacButton(title, prominent) { Margin = new Thickness(0, 0, 8, 8) };
+            var b = new MacButton(title, prominent);
             b.Click += act;
-            buttons.Children.Add(b);
+            buttons.Add(b);
+            return b;
         }
         if (AppInfo.HomepageUrl is string home) Add("Website", () => OpenUrl(home), prominent: true);
         Add("Licenses", ShowLicenses);
         Add($"{AppInfo.UpstreamName} on GitHub", () => OpenUrl(AppInfo.UpstreamUrl));
         Add("Open data folder", () => OpenUrl(AppSettings.Directory));
-        stack.Children.Add(buttons);
-        return stack;
+
+        return SettingsLayout.Page("About", null,
+            Card(null, null,
+                SettingsLayout.Block(top, 20, 4),
+                SettingsLayout.Block(SettingsLayout.Buttons(buttons.ToArray()), 16, 8)));
     }
 
     /// <summary>Show the bundled LICENSE and third-party notices in the default text editor.</summary>

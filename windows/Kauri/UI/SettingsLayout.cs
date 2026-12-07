@@ -4,132 +4,146 @@ using System.Windows.Media;
 
 namespace Kauri.UI;
 
-public enum ItemKind { CheckBox, PopUp, NumberField, Description, Text, Recorder, Custom }
-
-public sealed record SettingsItem(ItemKind Kind, FrameworkElement Element, double Indent = 0, double? VisualHeight = null);
-
-public sealed class SettingsSection
+/// <summary>A settings row: text on the left, its control on the right. Disabled rows fade.</summary>
+public sealed class SettingRow : Grid
 {
-    public string? Title { get; init; }
-    public bool BottomDivider { get; init; }
-    public bool CenterTitle { get; init; }
-    public List<SettingsItem> Items { get; } = new();
+    public MacSwitch? Switch { get; init; }
+
+    public SettingRow()
+    {
+        IsEnabledChanged += (_, _) => Opacity = IsEnabled ? 1 : 0.45;
+    }
 }
 
 /// <summary>
-/// Clipy's settings grid (titles on the left, controls on the right, dividers between groups),
-/// spaced for Windows 11 control sizes.
+/// Settings in the greekbot style (as in Tremithia): a large page title, then inset grouped
+/// cards with a caps title, rows divided by a hairline that starts at the text.
 /// </summary>
 public static class SettingsLayout
 {
-    public const double ContentWidth = 560;
-    const double DividerGap = 16;
-    const double SectionGap = 10;
-    const double ColumnGap = 16;
-    const double TitleLine = 20;
+    public const double ContentWidth = 600;
+    const double RowPad = 20;
 
-    public static double VisualHeight(SettingsItem i) => i.VisualHeight ?? i.Kind switch
+    /// <summary>Page: large title, an optional lead paragraph, then the cards.</summary>
+    public static FrameworkElement Page(string title, string? lead, params FrameworkElement[] blocks)
     {
-        ItemKind.CheckBox => 20,
-        ItemKind.PopUp => 32,
-        ItemKind.NumberField => 32,
-        ItemKind.Description => 16,
-        ItemKind.Text => 20,
-        ItemKind.Recorder => 36,
-        _ => i.Element.DesiredSize.Height,
-    };
-
-    static double Between(ItemKind a, ItemKind b) => (a, b) switch
-    {
-        (_, ItemKind.Description) => 4,
-        (ItemKind.Description, _) => 10,
-        (ItemKind.CheckBox, ItemKind.CheckBox) => 8,
-        _ => 8,
-    };
-
-    /// <summary>Align the title's text line with the first control's text.</summary>
-    static double TitleOffset(SettingsItem i) => (VisualHeight(i) is var h && i.Kind is ItemKind.PopUp or ItemKind.NumberField or ItemKind.Recorder)
-        ? (h - TitleLine) / 2
-        : 0;
-
-    public static FrameworkElement Build(IReadOnlyList<SettingsSection> sections, bool dark, double contentWidth = ContentWidth, double minTitleWidth = 0)
-    {
-        double titleW = minTitleWidth;
-        foreach (var s in sections)
+        var stack = new StackPanel { Width = ContentWidth, Margin = new Thickness(24, 20, 24, 28) };
+        var h = new TextBlock
         {
-            if (s.Title == null) continue;
-            var t = Mac.Text(s.Title);
-            t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            titleW = Math.Max(titleW, Math.Min(Math.Ceiling(t.DesiredSize.Width) + 1, contentWidth * 0.45));
-        }
-        double contentX = titleW + ColumnGap;
-        double avail = contentWidth - contentX;
-
-        var canvas = new Canvas { Width = contentWidth };
-        double y = 0;
-        ItemKind? prevLast = null;
-        bool prevDivider = false;
-        foreach (var s in sections)
+            Text = title,
+            FontFamily = Theme.Font,
+            FontSize = 26,
+            FontWeight = FontWeights.Bold,
+            Foreground = Theme.TextPrimary,
+            Margin = new Thickness(4, 0, 4, lead == null ? 18 : 6),
+        };
+        stack.Children.Add(h);
+        if (lead != null)
         {
-            if (s.Items.Count == 0) continue;
-            var first = s.Items[0];
-            if (prevLast != null)
-            {
-                if (prevDivider)
-                {
-                    y += DividerGap;
-                    var d = new MacDivider(dark) { Width = contentWidth };
-                    Canvas.SetTop(d, y);
-                    canvas.Children.Add(d);
-                    y += 1 + DividerGap;
-                }
-                else y += SectionGap;
-            }
-
-            if (s.Title != null)
-            {
-                var t = Mac.Text(s.Title, 13, Theme.TextPrimary);
-                t.TextWrapping = TextWrapping.Wrap;
-                t.MaxWidth = titleW;
-                t.TextAlignment = TextAlignment.Right;
-                t.LineHeight = TitleLine;
-                t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-                t.Measure(new Size(titleW, double.PositiveInfinity));
-                Canvas.SetLeft(t, titleW - t.DesiredSize.Width);
-                Canvas.SetTop(t, y + TitleOffset(first));
-                canvas.Children.Add(t);
-            }
-
-            ItemKind? prev = null;
-            foreach (var item in s.Items)
-            {
-                if (prev != null) y += Between(prev.Value, item.Kind);
-                double w = avail - item.Indent;
-                Canvas.SetLeft(item.Element, contentX + item.Indent);
-                Canvas.SetTop(item.Element, y);
-                if (item.Element is MacCheckBox cb) cb.SetWrapWidth(w);
-                if (item.Kind == ItemKind.Description) item.Element.Width = Math.Max(10, w);
-                canvas.Children.Add(item.Element);
-                item.Element.Measure(new Size(w, double.PositiveInfinity));
-                y += Math.Max(VisualHeight(item), item.Element.DesiredSize.Height);
-                prev = item.Kind;
-            }
-            prevLast = prev;
-            prevDivider = s.BottomDivider;
+            var p = Mac.Text(lead, 13, Theme.TextSecondary);
+            p.TextWrapping = TextWrapping.Wrap;
+            p.LineHeight = 21;
+            p.Margin = new Thickness(4, 0, 4, 18);
+            stack.Children.Add(p);
         }
-        canvas.Height = y;
-        return new Border { Child = canvas, Padding = new Thickness(28, 24, 28, 28) };
+        foreach (var b in blocks) stack.Children.Add(b);
+        return stack;
     }
 
-    public static SettingsItem Description(string text, bool dark) =>
-        new(ItemKind.Description, new TextBlock
+    /// <summary>Inset card with an optional caps title and a note under the rows.</summary>
+    public static Border Card(string? title, string? note, params FrameworkElement[] rows)
+    {
+        var stack = new StackPanel();
+        if (title != null)
         {
-            Text = text,
-            FontFamily = Theme.Font,
-            FontSize = 12,
-            Foreground = Theme.TextSecondary,
-            TextWrapping = TextWrapping.Wrap,
-            LineHeight = 16,
-            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-        });
+            stack.Children.Add(new TextBlock
+            {
+                Text = title.ToUpperInvariant(),
+                FontFamily = Theme.Font,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Theme.TextSecondary,
+                Margin = new Thickness(RowPad, 16, RowPad, 4),
+            });
+        }
+        for (int i = 0; i < rows.Length; i++)
+        {
+            if (i > 0) stack.Children.Add(new Border { Height = 1, Background = Theme.Sep, Margin = new Thickness(RowPad, 0, 0, 0), SnapsToDevicePixels = true });
+            stack.Children.Add(rows[i]);
+        }
+        if (note != null)
+        {
+            var n = Mac.Text(note, 12, Theme.TextSecondary);
+            n.TextWrapping = TextWrapping.Wrap;
+            n.LineHeight = 17;
+            n.Margin = new Thickness(RowPad, rows.Length == 0 ? 4 : 2, RowPad, 16);
+            stack.Children.Add(n);
+        }
+        else if (rows.Length > 0 && title != null) stack.Children.Add(new Border { Height = 4 });
+        return new Border
+        {
+            Child = stack,
+            Background = Theme.Surface,
+            CornerRadius = new CornerRadius(Theme.CardRadius),
+            BorderBrush = Theme.Line,
+            BorderThickness = new Thickness(Theme.Line == null ? 0 : 1),
+            Margin = new Thickness(0, 0, 0, 20),
+            ClipToBounds = true,
+        };
+    }
+
+    /// <summary>Row: label (with an optional secondary line) on the left, control on the right.</summary>
+    public static SettingRow Row(string label, string? sub, FrameworkElement? control, MacSwitch? sw = null)
+    {
+        var row = new SettingRow { MinHeight = sub == null ? 52 : 62, Switch = sw };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(RowPad, 10, 14, 10) };
+        var l = Mac.Text(label, 13, Theme.TextPrimary);
+        l.TextWrapping = TextWrapping.Wrap;
+        text.Children.Add(l);
+        if (sub != null)
+        {
+            var s = Mac.Text(sub, 12, Theme.TextSecondary);
+            s.TextWrapping = TextWrapping.Wrap;
+            s.Margin = new Thickness(0, 3, 0, 0);
+            text.Children.Add(s);
+        }
+        row.Children.Add(text);
+        if (control != null)
+        {
+            control.VerticalAlignment = VerticalAlignment.Center;
+            control.Margin = new Thickness(0, 8, RowPad, 8);
+            Grid.SetColumn(control, 1);
+            row.Children.Add(control);
+        }
+        return row;
+    }
+
+    /// <summary>Row with a switch.</summary>
+    public static SettingRow Toggle(string label, string? sub, bool value, Action<bool> changed)
+    {
+        var sw = new MacSwitch(value);
+        sw.Changed += changed;
+        return Row(label, sub, sw, sw);
+    }
+
+    /// <summary>Free-form content padded like a row (lists, button groups).</summary>
+    public static FrameworkElement Block(FrameworkElement content, double top = 14, double bottom = 16)
+    {
+        content.Margin = new Thickness(RowPad, top, RowPad, bottom);
+        return content;
+    }
+
+    /// <summary>Buttons in a row, wrapping when they run out of room.</summary>
+    public static WrapPanel Buttons(params MacButton[] buttons)
+    {
+        var w = new WrapPanel();
+        foreach (var b in buttons)
+        {
+            b.Margin = new Thickness(0, 0, 8, 8);
+            w.Children.Add(b);
+        }
+        return w;
+    }
 }
