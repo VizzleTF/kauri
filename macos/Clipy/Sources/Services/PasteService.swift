@@ -199,7 +199,7 @@ enum FocusTrace {
 
     static func setUp() {
         guard isEnabled else { return }
-        log("trace on, macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        log("trace on, macOS \(ProcessInfo.processInfo.operatingSystemVersionString), axTrusted=\(AXIsProcessTrusted())")
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { note in
