@@ -25,6 +25,8 @@ final class PasteService {
             .first { $0.action == #selector(NSText.paste(_:)) }
     }()
     private let lock = NSRecursiveLock(name: "com.clipy-app.Clipy.Pastable")
+    /// The app a hot-key menu was opened over; the next paste waits until it is in front again.
+    var target: NSRunningApplication?
 
     @Dependency(\.clipService)
     private var clipService
@@ -128,6 +130,8 @@ extension PasteService {
 // MARK: - Paste
 extension PasteService {
     func paste() {
+        let target = self.target
+        self.target = nil
         guard pastesAutomatically else { return }
         // Check Accessibility Permission
         guard Accessibility.isAccessibilityEnabled(isPrompt: false) else {
@@ -137,7 +141,7 @@ extension PasteService {
         let modifier = pasteMenu?.keyEquivalentModifierMask ?? .command
         let keyCode = Sauce.shared.keyCode(for: pasteMenu?.key ?? .v, modifiers: .cocoa(modifier))
         let modifierFlags = CGEventFlags(rawValue: UInt64(modifier.rawValue))
-        DispatchQueue.main.async {
+        Self.whenFrontmost(target, until: Date().addingTimeInterval(0.5)) {
             let source = CGEventSource(stateID: .combinedSessionState)
             // Disable local keyboard events while pasting
             source?.setLocalEventsFilterDuringSuppressionState([.permitLocalMouseEvents, .permitSystemDefinedEvents], state: .eventSuppressionStateSuppressionInterval)
@@ -150,6 +154,21 @@ extension PasteService {
             // Post Paste Command
             keyDown?.post(tap: .cgAnnotatedSessionEventTap)
             keyUp?.post(tap: .cgAnnotatedSessionEventTap)
+        }
+    }
+
+    /// Runs `body` on the main queue once `app` is the frontmost app again, or at `deadline`.
+    /// Cmd+V posted earlier would go to whichever process still has the key focus.
+    private static func whenFrontmost(_ app: NSRunningApplication?, until deadline: Date, _ body: @escaping () -> Void) {
+        DispatchQueue.main.async {
+            guard let app, !app.isTerminated, Date() < deadline,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier else {
+                body()
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+                whenFrontmost(app, until: deadline, body)
+            }
         }
     }
 }

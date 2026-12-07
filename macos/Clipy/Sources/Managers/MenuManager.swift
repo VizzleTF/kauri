@@ -40,6 +40,8 @@ final class MenuManager: NSObject {
     private var snippetRepository
     @Dependency(\.mainQueue)
     private var mainQueue
+    @Dependency(\.pasteService)
+    private var pasteService
     private var cancellables: Set<AnyCancellable> = []
     private var snippetFolderDetails = [SnippetFolderDetail]()
 
@@ -112,7 +114,8 @@ extension MenuManager {
         case .snippet:
             menu = snippetMenu
         }
-        menu?.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        guard let menu else { return }
+        popUpOverFrontmostApp(menu)
     }
 
     func popUpSnippetFolder(_ folderDetail: SnippetFolderDetail) {
@@ -130,7 +133,33 @@ extension MenuManager {
                 folderMenu.addItem(subMenuItem)
                 index += 1
             }
-        folderMenu.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        popUpOverFrontmostApp(folderMenu)
+    }
+
+    /// Pops up a hot-key menu and hands the activation back to the app that was in front.
+    ///
+    /// A menu of an inactive app takes the key focus without deactivating the frontmost app,
+    /// and some windows (system panels, out-of-process views) never get it back. Kauri
+    /// activates itself for the menu instead, so the app in front goes through a normal
+    /// resign/become active round trip and restores its own key window and first responder.
+    private func popUpOverFrontmostApp(_ menu: NSMenu) {
+        let current = NSRunningApplication.current
+        let target = NSWorkspace.shared.frontmostApplication
+            .flatMap { $0.processIdentifier == current.processIdentifier ? nil : $0 }
+        pasteService.target = target
+        if target != nil {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        if !menu.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil) {
+            pasteService.target = nil
+        }
+        guard let target, !target.isTerminated, NSApp.isActive else { return }
+        if #available(macOS 14.0, *) {
+            NSApp.yieldActivation(to: target)
+            target.activate(from: current, options: [])
+        } else {
+            target.activate(options: [])
+        }
     }
 }
 
