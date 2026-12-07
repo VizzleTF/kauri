@@ -140,6 +140,7 @@ extension AppDelegate: NSWindowDelegate {
 extension AppDelegate: NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        FocusTrace.setUp()
         guard !isTesting else { return }
 
         AppMigrator().run()

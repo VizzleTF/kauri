@@ -147,10 +147,14 @@ extension MenuManager {
         let target = NSWorkspace.shared.frontmostApplication
             .flatMap { $0.processIdentifier == current.processIdentifier ? nil : $0 }
         pasteService.target = target
+        FocusTrace.snapshot("hot key, target \(target?.bundleIdentifier ?? "nil")")
         if target != nil {
             NSApp.activate(ignoringOtherApps: true)
         }
-        if !menu.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil) {
+        FocusTrace.snapshot("menu opening", after: [0.3])
+        let picked = menu.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        FocusTrace.snapshot("menu closed, picked \(picked)")
+        if !picked {
             pasteService.target = nil
         }
         guard let target, !target.isTerminated, NSApp.isActive else { return }
@@ -160,6 +164,7 @@ extension MenuManager {
         } else {
             target.activate(options: [])
         }
+        FocusTrace.snapshot("handed back", after: [0.05, 0.3])
     }
 }
 
