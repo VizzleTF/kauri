@@ -63,7 +63,7 @@ public static class SettingsLayout
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = Theme.TextSecondary,
-                Margin = new Thickness(RowPad, 16, RowPad, 4),
+                Margin = new Thickness(RowPad, 16, RowPad, 6),
             });
         }
         for (int i = 0; i < rows.Length; i++)
@@ -87,7 +87,7 @@ public static class SettingsLayout
             CornerRadius = new CornerRadius(Theme.CardRadius),
             BorderBrush = Theme.Line,
             BorderThickness = new Thickness(Theme.Line == null ? 0 : 1),
-            Margin = new Thickness(0, 0, 0, 20),
+            Margin = new Thickness(0, 0, 0, 24),
             ClipToBounds = true,
         };
     }
@@ -95,7 +95,7 @@ public static class SettingsLayout
     /// <summary>Row: label (with an optional secondary line) on the left, control on the right.</summary>
     public static SettingRow Row(string label, string? sub, FrameworkElement? control, MacSwitch? sw = null)
     {
-        var row = new SettingRow { MinHeight = sub == null ? 52 : 62, Switch = sw };
+        var row = new SettingRow { MinHeight = 60, Switch = sw };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(RowPad, 10, 14, 10) };

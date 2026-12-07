@@ -420,7 +420,7 @@ public sealed class MacSegmented : Border
             bool on = Equals(tag, _selected);
             seg.Background = on ? Theme.SegOn : Brushes.Transparent;
             seg.Effect = on ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 3, ShadowDepth = 1, Direction = 270, Opacity = 0.14, Color = Colors.Black } : null;
-            label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Medium;
+            label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
             label.Foreground = Theme.TextPrimary;
         }
     }
@@ -734,7 +734,7 @@ public sealed class MacShortcutRecorder : Border
 
     FrameworkElement Keycap(string text, bool live)
     {
-        var t = Mac.Text(text, 12, live ? Theme.TextPrimary : Theme.OnAccent, FontWeights.SemiBold);
+        var t = Mac.Text(text, 12, Theme.TextPrimary, FontWeights.SemiBold);
         t.VerticalAlignment = VerticalAlignment.Center;
         return new Border
         {
@@ -743,7 +743,10 @@ public sealed class MacShortcutRecorder : Border
             Height = 24,
             MinWidth = 24,
             CornerRadius = new CornerRadius(6),
-            Background = live ? Theme.SoftHover : Theme.Accent,
+            // the kbd style: a soft chip, never a solid fill
+            Background = live ? Theme.SoftHover : Theme.Surface,
+            BorderBrush = Theme.Sep,
+            BorderThickness = new Thickness(live ? 0 : 0.5),
             Margin = new Thickness(0, 0, 4, 0),
         };
     }
@@ -760,7 +763,7 @@ public sealed class MacShortcutRecorder : Border
         foreach (var n in names) _keys.Children.Add(Keycap(n, _recording));
         if (names.Count == 0)
         {
-            var hint = Mac.Text(_recording ? "Press a shortcut…" : "Not set", 13, _recording ? Theme.TextSecondary : Theme.TextTertiary);
+            var hint = Mac.Text(_recording ? "Press a shortcut…" : "Not set", 13, Theme.TextSecondary);
             hint.Margin = new Thickness(6, 0, 0, 1);
             hint.VerticalAlignment = VerticalAlignment.Center;
             _keys.Children.Add(hint);

@@ -51,11 +51,12 @@ public static class DevTools
                 var pane = Enum.Parse<SettingsPane>(t["settings-".Length..], true);
                 var w = new SettingsWindow(pane) { ShowActivated = false, Left = -20000, Top = -20000 };
                 host = w;
-                w.DevUnclip();
                 w.Show();
                 w.UpdateLayout();
-                visual = (FrameworkElement)w.Content;
-                size = new Size(visual.ActualWidth, visual.ActualHeight);
+                // the CI screen is shorter than a long pane, so draw the body outside the window
+                visual = w.DevDetachFullHeight();
+                visual.Measure(new Size(SettingsWindow.BodyWidth, double.PositiveInfinity));
+                size = new Size(SettingsWindow.BodyWidth, visual.DesiredSize.Height);
                 break;
             }
             case "editor-folder":
@@ -264,7 +265,7 @@ public static class DevTools
             mainView.SetSelected(openIndex, true);
             var sub = new MacMenuView(main[openIndex].Submenu!, isSubmenu: true);
             var subHost = MacMenuWindow.BuildHost(sub);
-            double sx = ox + mainView.MenuWidth - 4, sy = oy + mainView.RowTop(openIndex) - MacMenuView.Padding;
+            double sx = ox + mainView.MenuWidth + 2, sy = oy + mainView.RowTop(openIndex) - MacMenuView.Padding;
             Canvas.SetLeft(subHost, sx - MacMenuWindow.ShadowPad);
             Canvas.SetTop(subHost, sy - MacMenuWindow.ShadowPad);
             canvas.Children.Add(subHost);

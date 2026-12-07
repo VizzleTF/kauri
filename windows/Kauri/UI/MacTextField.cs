@@ -28,7 +28,7 @@ public sealed class MacTextField : Border
             AcceptsReturn = multiline,
             TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
         };
-        _placeholder = Mac.Text(placeholder, 14, Theme.TextTertiary);
+        _placeholder = Mac.Text(placeholder, 14, Theme.TextSecondary);
         _placeholder.Margin = new Thickness(10, multiline ? 6 : 0, 10, 0);
         _placeholder.VerticalAlignment = multiline ? VerticalAlignment.Top : VerticalAlignment.Center;
         _placeholder.IsHitTestVisible = false;

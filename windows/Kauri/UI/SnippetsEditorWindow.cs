@@ -62,24 +62,30 @@ public sealed class SnippetsEditorWindow : MacWindow
         };
         foreach (var b in buttons)
         {
-            var g = new Border { CornerRadius = new CornerRadius(17), Height = 34, Padding = new Thickness(14, 0, 16, 0), Background = Theme.Surface2, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand };
+            // Add Snippet is the main action, Delete the destructive one
+            bool main = b.Act == AddSnippet, danger = b.Act == DeleteItem;
+            Brush rest = main ? Theme.Accent : danger ? Theme.BadSoft : Theme.Surface2;
+            Brush hover = main ? Theme.Brush(Theme.Mix(Theme.AccentColor, Theme.IsDark ? Colors.Black : Colors.White, 0.12))
+                : danger ? Theme.Brush(Theme.Mix(Theme.Bad.Color, Theme.IsDark ? Colors.Black : Colors.White, 0.78)) : Theme.Control.FillHover;
+            Brush fgb = main ? Theme.OnAccent : danger ? Theme.Bad : Theme.TextPrimary;
+            var g = new Border { CornerRadius = new CornerRadius(17), Height = 34, Padding = new Thickness(14, 0, 16, 0), Background = rest, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand };
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
-            var icon = Mac.Icon(b.Glyph, 16, Theme.TextPrimary);
+            var icon = Mac.Icon(b.Glyph, 16, fgb);
             icon.Margin = new Thickness(0, 0, 8, 0);
             sp.Children.Add(icon);
-            var label = Mac.Text(b.Label, 13, Theme.TextPrimary);
+            var label = Mac.Text(b.Label, 13, fgb, FontWeights.SemiBold);
             label.VerticalAlignment = VerticalAlignment.Center;
             sp.Children.Add(label);
             g.Child = sp;
             var act = b.Act;
-            g.MouseEnter += (_, _) => g.Background = Theme.Control.FillHover;
-            g.MouseLeave += (_, _) => g.Background = Theme.Surface2;
-            g.MouseLeftButtonDown += (_, e) => { e.Handled = true; g.Background = Theme.Control.FillPressed; g.CaptureMouse(); };
+            g.MouseEnter += (_, _) => g.Background = hover;
+            g.MouseLeave += (_, _) => g.Background = rest;
+            g.MouseLeftButtonDown += (_, e) => { e.Handled = true; g.Background = hover; g.CaptureMouse(); };
             g.MouseLeftButtonUp += (_, e) =>
             {
                 e.Handled = true;
                 g.ReleaseMouseCapture();
-                g.Background = g.IsMouseOver ? Theme.Control.FillHover : Theme.Surface2;
+                g.Background = g.IsMouseOver ? hover : rest;
                 if (g.IsMouseOver) act();
             };
             toolbar.Children.Add(g);

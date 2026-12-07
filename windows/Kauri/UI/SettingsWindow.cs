@@ -95,12 +95,17 @@ public sealed class SettingsWindow : MacWindow
 
     bool Dark => IsDarkAppearance;
 
-    /// <summary>For renders: grow to the whole pane instead of scrolling.</summary>
-    public void DevUnclip()
+    /// <summary>For renders: takes the body out of the window, grown to the whole pane, on the window's ground.</summary>
+    public FrameworkElement DevDetachFullHeight()
     {
+        BodyContent = null;
         _layout.Height = double.NaN;
         _layout.MinHeight = BodyHeight;
         _scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+        var root = new Grid { Background = Theme.Bg, Width = BodyWidth };
+        root.Children.Add(new Border { Background = Theme.Glow, Height = 0.7 * BodyHeight, VerticalAlignment = VerticalAlignment.Top });
+        root.Children.Add(_layout);
+        return root;
     }
 
     static string PaneTitle(SettingsPane pane) => Panes.First(p => p.Pane == pane).Title;
@@ -416,10 +421,10 @@ public sealed class SettingsWindow : MacWindow
         Add($"{AppInfo.UpstreamName} on GitHub", () => OpenUrl(AppInfo.UpstreamUrl));
         Add("Open data folder", () => OpenUrl(AppSettings.Directory));
 
-        return SettingsLayout.Page("About", null,
-            Card(null, null,
-                SettingsLayout.Block(top, 20, 4),
-                SettingsLayout.Block(SettingsLayout.Buttons(buttons.ToArray()), 16, 8)));
+        var buttonRow = SettingsLayout.Buttons(buttons.ToArray());
+        buttonRow.Margin = new Thickness(0, 18, 0, 0);
+        top.Children.Add(buttonRow);
+        return SettingsLayout.Page("About", null, Card(null, null, SettingsLayout.Block(top, 20, 12)));
     }
 
     /// <summary>Show the bundled LICENSE and third-party notices in the default text editor.</summary>
