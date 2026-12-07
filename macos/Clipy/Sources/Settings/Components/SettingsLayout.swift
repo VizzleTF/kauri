@@ -97,7 +97,7 @@ struct SettingsCard<Content: View>: View {
                 SettingsCaption(title)
                     .padding(.horizontal, SettingsMetrics.rowInset)
                     .padding(.top, 16)
-                    .padding(.bottom, 4)
+                    .padding(.bottom, 6)
             }
             _VariadicView.Tree(SeparatedRows(separator: Color(nsColor: palette.separator))) {
                 content

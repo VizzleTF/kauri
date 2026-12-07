@@ -91,7 +91,7 @@ private struct SettingsSidebar: View {
                 .font(.system(size: 26, weight: .bold))
                 .foregroundStyle(Color(nsColor: palette.text))
                 .padding(.leading, 12)
-                .padding(.top, 44)
+                .padding(.top, 38)
                 .padding(.bottom, 14)
                 .accessibilityAddTraits(.isHeader)
             ForEach(SettingsPane.allCases, id: \.self) { pane in
@@ -120,12 +120,12 @@ private struct SidebarRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Image(systemName: pane.symbol)
-                    .font(.system(size: 14))
+                    .font(.system(size: 15))
                     .frame(width: 18)
                     .foregroundStyle(Color(nsColor: isSelected ? palette.pillText : palette.text2))
                     .accessibilityHidden(true)
                 Text(verbatim: pane.title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(Color(nsColor: isSelected ? palette.pillText : palette.text))
                 Spacer(minLength: 0)
             }

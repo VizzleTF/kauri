@@ -39,7 +39,7 @@ enum SettingsPane: String, CaseIterable {
         case .general:
             "gearshape"
         case .menu:
-            "filemenu.and.selection"
+            "list.bullet"
         case .clipboardType:
             "doc.on.clipboard"
         case .excludedApplications:
@@ -47,11 +47,11 @@ enum SettingsPane: String, CaseIterable {
         case .shortcuts:
             "keyboard"
         case .sync:
-            "arrow.triangle.2.circlepath.icloud"
+            "arrow.triangle.2.circlepath"
         case .appearance:
             "paintpalette"
         case .beta:
-            "testtube.2"
+            "lightbulb"
         case .about:
             "info.circle"
         }

@@ -46,10 +46,10 @@ struct KauriSwitch: View {
                 .fill(Color(nsColor: isOn ? palette.switchOn : palette.track))
             Circle()
                 .fill(.white)
-                .shadow(color: .black.opacity(0.18), radius: 1.5, y: 1)
+                .shadow(color: .black.opacity(0.2), radius: 2, y: 2)
                 .padding(2)
         }
-        .frame(width: 40, height: 24)
+        .frame(width: 46, height: 28)
         .animation(.easeOut(duration: 0.15), value: isOn)
     }
 }
@@ -104,12 +104,12 @@ private struct KauriButtonBody: View {
 
     var body: some View {
         configuration.label
-            .font(.system(size: small ? 12 : 13, weight: .medium))
+            .font(.system(size: small ? 12 : 14, weight: .semibold))
             .lineLimit(1)
             .fixedSize()
             .foregroundStyle(Color(nsColor: foreground))
             .padding(.horizontal, small ? 12 : 16)
-            .frame(height: small ? 26 : 32)
+            .frame(height: small ? 28 : 36)
             .background(Capsule().fill(Color(nsColor: fill)))
             .contentShape(Capsule())
             .opacity(!isEnabled ? 0.45 : configuration.isPressed && kind != .secondary ? 0.8 : 1)
@@ -119,7 +119,7 @@ private struct KauriButtonBody: View {
 
 extension View {
     /// A field or pop-up on the soft surface, radius 10.
-    func kauriField(height: CGFloat = 28) -> some View {
+    func kauriField(height: CGFloat = 32) -> some View {
         modifier(KauriField(height: height))
     }
 }
@@ -207,29 +207,33 @@ struct KauriSegmented<Value: Hashable>: View {
                 Button {
                     selection = option.value
                 } label: {
-                    Text(verbatim: option.title)
-                        .font(.system(size: 12, weight: isOn ? .semibold : .regular))
-                        .foregroundStyle(Color(nsColor: palette.text))
-                        .padding(.horizontal, 14)
-                        .frame(height: 24)
-                        .background {
-                            if isOn {
-                                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                    .fill(Color(nsColor: palette.segmentOn))
-                                    .shadow(color: .black.opacity(0.12), radius: 1, y: 1)
-                            }
+                    // every segment as wide as the widest title
+                    ZStack {
+                        ForEach(options.indices, id: \.self) { other in
+                            Text(verbatim: options[other].title)
+                                .font(.system(size: 13, weight: other == index && !isOn ? .medium : .semibold))
+                                .opacity(other == index ? 1 : 0)
+                                .accessibilityHidden(other != index)
                         }
-                        .contentShape(Rectangle())
+                    }
+                    .foregroundStyle(Color(nsColor: palette.text))
+                    .padding(.horizontal, 14)
+                    .frame(height: 30)
+                    .background {
+                        if isOn {
+                            Capsule()
+                                .fill(Color(nsColor: palette.segmentOn))
+                                .shadow(color: .black.opacity(0.14), radius: 1.5, y: 1)
+                        }
+                    }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color(nsColor: palette.surface2))
-        )
+        .padding(3)
+        .background(Capsule().fill(Color(nsColor: palette.surface2)))
         .animation(.easeOut(duration: 0.12), value: selection)
     }
 }

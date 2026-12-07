@@ -625,6 +625,12 @@
             "state" : "translated",
             "value" : "Clear history when Kauri quits"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очищать историю при выходе из Kauri"
+          }
         }
       }
     },
@@ -2741,6 +2747,12 @@
             "state" : "translated",
             "value" : "类型"
           }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Типы"
+          }
         }
       }
     },
@@ -4451,6 +4463,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kauri 运行期间，按所选间隔清除全部历史记录。片段不会被删除。"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вся история очищается с выбранным интервалом, пока Kauri запущен. Сниппеты не удаляются."
           }
         }
       }
