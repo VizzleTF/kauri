@@ -61,7 +61,7 @@ struct SettingsPage<Content: View>: View {
                     .padding(.horizontal, 4)
                     .padding(.bottom, 18)
             }
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 24) {
                 content
             }
         }
@@ -191,7 +191,7 @@ struct SettingsRow<Control: View>: View {
                 .padding(.vertical, 8)
         }
         .padding(.horizontal, SettingsMetrics.rowInset)
-        .frame(minHeight: detail == nil ? 52 : 62)
+        .frame(minHeight: 60)
     }
 }
 
@@ -252,7 +252,7 @@ struct SettingsToggle<Accessory: View>: View {
             .toggleStyle(KauriSwitchStyle())
         }
         .padding(.horizontal, SettingsMetrics.rowInset)
-        .frame(minHeight: detail == nil ? 52 : 62)
+        .frame(minHeight: 60)
     }
 }
 

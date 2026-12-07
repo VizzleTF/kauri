@@ -74,11 +74,12 @@ struct SyncSettingsView: View {
         SettingsPage(SettingsPane.sync.title) {
             SettingsCard(.Settings.server, note: .Settings.syncDescription) {
                 SettingsBlock(top: 8, bottom: 8) {
-                    TextField(text: $server, prompt: Text(verbatim: "https://sync.example.com")) {
+                    TextField(text: $server, prompt: Text(verbatim: "")) {
                         Text("Sync server URL")
                     }
                     .labelsHidden()
                     .textFieldStyle(.plain)
+                    .kauriPrompt("https://sync.example.com", isShown: server.isEmpty)
                     .kauriField(height: 32)
                     .onSubmit { sync.setServer(server) }
                 }

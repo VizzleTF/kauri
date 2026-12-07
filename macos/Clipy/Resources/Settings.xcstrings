@@ -2000,6 +2000,23 @@
         }
       }
     },
+    "Interval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interval"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Интервал"
+          }
+        }
+      }
+    },
     "Items per folder:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2621,6 +2638,23 @@
         }
       }
     },
+    "Not set" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not set"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не задано"
+          }
+        }
+      }
+    },
     "Option (⌥)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2752,6 +2786,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Типы"
+          }
+        }
+      }
+    },
+    "Press a shortcut…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press a shortcut…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите сочетание…"
           }
         }
       }

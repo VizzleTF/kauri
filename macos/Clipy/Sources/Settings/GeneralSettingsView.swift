@@ -53,12 +53,14 @@ struct GeneralSettingsView: View {
 
             SettingsCard(.Settings.automaticHistoryDeletion, note: .Settings.historyClearIntervalDescription) {
                 SettingsToggle(.Settings.clearHistoryWhenClipyQuits, isOn: Binding($clearsHistoryOnQuit))
-                SettingsToggle(.Settings.clearHistoryPeriodically, isOn: Binding($clearsHistoryPeriodically)) {
+                SettingsToggle(.Settings.clearHistoryPeriodically, isOn: Binding($clearsHistoryPeriodically))
+                SettingsRow(.Settings.interval) {
                     SettingsPopUp(
                         selection: Binding($historyClearInterval),
                         options: HistoryClearInterval.allCases.map { .init(value: $0, title: String(localized: $0.title)) }
                     )
                 }
+                .dependent(on: clearsHistoryPeriodically)
             }
         }
     }

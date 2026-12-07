@@ -122,6 +122,30 @@ extension View {
     func kauriField(height: CGFloat = 32) -> some View {
         modifier(KauriField(height: height))
     }
+
+    /// The system placeholder is too faint on the soft fill, so the hint is drawn in secondary text.
+    func kauriPrompt(_ text: String, isShown: Bool) -> some View {
+        modifier(KauriPrompt(text: text, isShown: isShown))
+    }
+}
+
+private struct KauriPrompt: ViewModifier {
+    let text: String
+    let isShown: Bool
+
+    @Environment(\.palette)
+    private var palette
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .leading) {
+            if isShown {
+                Text(verbatim: text)
+                    .foregroundStyle(Color(nsColor: palette.text2))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
 }
 
 private struct KauriField: ViewModifier {
