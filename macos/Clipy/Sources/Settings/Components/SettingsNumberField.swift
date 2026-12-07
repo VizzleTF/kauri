@@ -16,6 +16,8 @@ struct SettingsNumberField: View {
 
     @Environment(\.layoutDirection)
     private var layoutDirection
+    @Environment(\.palette)
+    private var palette
 
     private var formatter: NumberFormatter {
         let formatter = NumberFormatter()
@@ -63,7 +65,9 @@ struct SettingsNumberField: View {
                     .lineLimit(1)
                     .multilineTextAlignment(layoutDirection == .rightToLeft ? .leading : .trailing)
                     .monospacedDigit()
-                    .frame(width: 64)
+                    .textFieldStyle(.plain)
+                    .frame(width: 52)
+                    .kauriField()
 
                     Stepper(
                         value: Binding(
@@ -80,12 +84,15 @@ struct SettingsNumberField: View {
                 }
                 if let caption {
                     Text(caption)
-                        .frame(width: 64)
-                        .font(.caption)
+                        .frame(width: 72)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color(nsColor: palette.text2))
                 }
             }
             if let unit {
                 Text(unit)
+                    .font(.system(size: 13))
+                    .foregroundStyle(Color(nsColor: palette.text2))
             }
         }
         .labelsHidden()

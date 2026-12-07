@@ -19,6 +19,8 @@ struct SyncSettingsView: View {
     private var error: String?
     @State
     private var busy = false
+    @Environment(\.palette)
+    private var palette
 
     enum Sheet: Identifiable {
         case syncCode(String)
@@ -69,24 +71,32 @@ struct SyncSettingsView: View {
     // MARK: - Off
 
     private var offView: some View {
-        SettingsGrid {
-            SettingsSection(title: .Settings.server, bottomDivider: true) {
-                TextField(text: $server, prompt: Text(verbatim: "https://sync.example.com")) {
-                    Text("Sync server URL")
+        SettingsPage(SettingsPane.sync.title) {
+            SettingsCard(.Settings.server, note: .Settings.syncDescription) {
+                SettingsBlock(top: 8, bottom: 8) {
+                    TextField(text: $server, prompt: Text(verbatim: "https://sync.example.com")) {
+                        Text("Sync server URL")
+                    }
+                    .labelsHidden()
+                    .textFieldStyle(.plain)
+                    .kauriField(height: 32)
+                    .onSubmit { sync.setServer(server) }
                 }
-                .labelsHidden()
-                .frame(width: 300)
-                .onSubmit { sync.setServer(server) }
-                Text(.Settings.syncDescription)
-                    .settingDescription()
             }
 
-            SettingsSection(title: .Settings.sync) {
-                Button(.Settings.startSync) {
-                    run { try await sync.createChain(server: server) }
+            SettingsCard(.Settings.sync) {
+                SettingsBlock(top: 10, bottom: 12) {
+                    KauriButtonRow {
+                        Button(.Settings.startSync) {
+                            run { try await sync.createChain(server: server) }
+                        }
+                        .buttonStyle(KauriButtonStyle(kind: .primary))
+                        Button(.Settings.joinWithAPairingCode) { sheet = .enterCode }
+                            .buttonStyle(KauriButtonStyle())
+                        Button(.Settings.joinWithTheSyncCode) { sheet = .enterWords }
+                            .buttonStyle(KauriButtonStyle())
+                    }
                 }
-                Button(.Settings.joinWithAPairingCode) { sheet = .enterCode }
-                Button(.Settings.joinWithTheSyncCode) { sheet = .enterWords }
             }
         }
         .disabled(busy)
@@ -95,58 +105,46 @@ struct SyncSettingsView: View {
     // MARK: - On
 
     private var onView: some View {
-        SettingsGrid {
-            SettingsSection(title: .Settings.status, bottomDivider: true) {
-                HStack(spacing: 6) {
-                    Circle().fill(statusColor).frame(width: 8, height: 8)
-                    Text(statusText)
+        SettingsPage(SettingsPane.sync.title) {
+            SettingsCard(.Settings.status) {
+                SettingsRow(verbatim: String(localized: statusText), detail: sync.state.server) {
+                    Circle()
+                        .fill(statusColor)
+                        .frame(width: 8, height: 8)
+                        .accessibilityHidden(true)
                 }
-                Text(verbatim: sync.state.server)
-                    .settingDescription()
-                    .textSelection(.enabled)
+                .textSelection(.enabled)
             }
 
-            SettingsSection(title: .Settings.whatSyncs, bottomDivider: true) {
-                Toggle(.Settings.snippetsAndFolders, isOn: .constant(true))
-                    .disabled(true)
-                Toggle(.Settings.syncHistoryToggle, isOn: Binding(get: { sync.state.syncsHistory }, set: { sync.setSyncsHistory($0) }))
-                Text(.Settings.syncHistoryDescription)
-                    .settingDescription()
-                    .padding(.leading, 20)
+            SettingsCard(.Settings.whatSyncs) {
+                SettingsToggle(.Settings.snippetsAndFolders, isOn: .constant(true))
+                    .dependent(on: false)
+                SettingsToggle(
+                    .Settings.syncHistoryToggle,
+                    detail: .Settings.syncHistoryDescription,
+                    isOn: Binding(get: { sync.state.syncsHistory }, set: { sync.setSyncsHistory($0) })
+                )
             }
 
-            SettingsSection(title: .Settings.devices, bottomDivider: true) {
+            SettingsCard(.Settings.devices) {
                 ForEach(sync.devices) { device in
-                    HStack {
-                        Image(systemName: device.isThisDevice ? "laptopcomputer" : "desktopcomputer")
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                        Text(verbatim: device.name)
-                        if device.isThisDevice {
-                            Text(.Settings.thisMac).foregroundStyle(.secondary)
-                        }
-                        if !device.isPostQuantum {
-                            Text(.Settings.notPostQuantum).font(.caption).foregroundStyle(.orange)
-                        }
-                        Spacer()
-                        if !device.isThisDevice {
-                            Button(.Settings.removeDeviceButton) { sheet = .confirmRemove(device) }
-                                .controlSize(.small)
-                        }
-                    }
-                    .frame(width: 340)
+                    SyncDeviceRow(device: device) { sheet = .confirmRemove(device) }
                 }
-                Button(.Settings.addADevice) { sheet = .pairing }
+                SettingsBlock(top: 12, bottom: 14) {
+                    Button(.Settings.addADevice) { sheet = .pairing }
+                        .buttonStyle(KauriButtonStyle(kind: .primary))
+                }
             }
 
-            SettingsSection {
-                HStack {
-                    Button(.Settings.showSyncCode) {
-                        if let code = sync.syncCode { sheet = .syncCode(code) }
-                    }
-                    Button(.Settings.turnOffSync) { sheet = .confirmTurnOff }
+            KauriButtonRow {
+                Button(.Settings.showSyncCode) {
+                    if let code = sync.syncCode { sheet = .syncCode(code) }
                 }
+                .buttonStyle(KauriButtonStyle())
+                Button(.Settings.turnOffSync) { sheet = .confirmTurnOff }
+                    .buttonStyle(KauriButtonStyle(kind: .destructive))
             }
+            .padding(.horizontal, 4)
         }
         .disabled(busy)
     }
@@ -163,10 +161,10 @@ struct SyncSettingsView: View {
 
     private var statusColor: Color {
         switch sync.status {
-        case .synced: .green
+        case .synced: Color(nsColor: palette.success)
         case .syncing, .connecting: .yellow
         case .offline: .orange
-        case .off: .gray
+        case .off: Color(nsColor: palette.text3)
         }
     }
 
@@ -242,7 +240,7 @@ private struct SyncCodeSheet: View {
                 }
             }
             .padding(12)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
+            .background(RoundedRectangle(cornerRadius: Palette.innerRadius, style: .continuous).fill(Color(nsColor: .kauri(\.surface2))))
             .textSelection(.enabled)
             HStack {
                 Button("Copy") {
@@ -253,8 +251,11 @@ private struct SyncCodeSheet: View {
                     item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
                     NSPasteboard.general.writeObjects([item])
                 }
+                .buttonStyle(KauriButtonStyle())
                 Spacer()
-                Button("Done", action: done).keyboardShortcut(.defaultAction)
+                Button("Done", action: done)
+                    .buttonStyle(KauriButtonStyle(kind: .primary))
+                    .keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -284,8 +285,11 @@ private struct EntrySheet: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { done(nil) }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { done(nil) }
+                    .buttonStyle(KauriButtonStyle())
+                    .keyboardShortcut(.cancelAction)
                 Button("Join") { done(text) }
+                    .buttonStyle(KauriButtonStyle(kind: .primary))
                     .keyboardShortcut(.defaultAction)
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -304,8 +308,12 @@ private struct ConfirmSheet: View {
             Text(message).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Cancel") { done(false) }.keyboardShortcut(.cancelAction)
-                Button(action, role: .destructive) { done(true) }.keyboardShortcut(.defaultAction)
+                Button("Cancel") { done(false) }
+                    .buttonStyle(KauriButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+                Button(action, role: .destructive) { done(true) }
+                    .buttonStyle(KauriButtonStyle(kind: .destructive))
+                    .keyboardShortcut(.defaultAction)
             }
         }
     }
@@ -353,9 +361,11 @@ private struct JoinWithCodeSheet: View {
                     task?.cancel()
                     done()
                 }
+                .buttonStyle(KauriButtonStyle())
                 .keyboardShortcut(.cancelAction)
                 if pending == nil {
                     Button("Join", action: join)
+                        .buttonStyle(KauriButtonStyle(kind: .primary))
                         .keyboardShortcut(.defaultAction)
                         .disabled(KauriPairing.normalize(code) == nil || task != nil)
                 }
@@ -427,6 +437,7 @@ private struct AddDeviceSheet: View {
                         Task { await KauriSync.shared.deny(joined) }
                         done()
                     }
+                    .buttonStyle(KauriButtonStyle(kind: .destructive))
                     Button("Allow") {
                         Task {
                             do {
@@ -437,6 +448,7 @@ private struct AddDeviceSheet: View {
                             }
                         }
                     }
+                    .buttonStyle(KauriButtonStyle(kind: .primary))
                     .keyboardShortcut(.defaultAction)
                 } else {
                     Button("Cancel") {
@@ -444,6 +456,7 @@ private struct AddDeviceSheet: View {
                         if let request { Task { await KauriSync.shared.cancelPairing(request) } }
                         done()
                     }
+                    .buttonStyle(KauriButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 }
             }

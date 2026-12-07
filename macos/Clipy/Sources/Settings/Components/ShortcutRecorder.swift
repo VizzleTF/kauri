@@ -15,10 +15,11 @@ struct ShortcutRecorder: NSViewRepresentable {
         let view = RecordView()
         view.delegate = context.coordinator
         view.keyCombo = keyCombo
-        view.tintColor = .controlAccentColor
-        view.borderColor = .separatorColor
-        view.borderWidth = 1
-        view.cornerRadius = 8
+        view.backgroundColor = .kauri(\.surface2)
+        view.tintColor = .kauri(\.text)
+        view.borderColor = .clear
+        view.borderWidth = 0
+        view.cornerRadius = Palette.smallRadius
         view.clearButtonMode = clearButtonMode
         return view
     }

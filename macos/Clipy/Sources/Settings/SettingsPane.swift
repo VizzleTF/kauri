@@ -1,4 +1,3 @@
-import Settings
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable {
@@ -8,6 +7,7 @@ enum SettingsPane: String, CaseIterable {
     case excludedApplications
     case shortcuts
     case sync
+    case appearance
     case beta
     case about
 
@@ -25,6 +25,8 @@ enum SettingsPane: String, CaseIterable {
             String(localized: .Settings.shortcuts)
         case .sync:
             String(localized: .Settings.sync)
+        case .appearance:
+            String(localized: .Settings.appearance)
         case .beta:
             String(localized: .Settings.beta)
         case .about:
@@ -32,7 +34,7 @@ enum SettingsPane: String, CaseIterable {
         }
     }
 
-    private var symbol: String {
+    var symbol: String {
         switch self {
         case .general:
             "gearshape"
@@ -46,6 +48,8 @@ enum SettingsPane: String, CaseIterable {
             "keyboard"
         case .sync:
             "arrow.triangle.2.circlepath.icloud"
+        case .appearance:
+            "paintpalette"
         case .beta:
             "testtube.2"
         case .about:
@@ -54,21 +58,8 @@ enum SettingsPane: String, CaseIterable {
     }
 
     @MainActor
-    func asPanelConvertible() -> some SettingsPaneConvertible {
-        Settings.Pane(
-            identifier: Settings.PaneIdentifier(rawValue),
-            title: title,
-            toolbarIcon: NSImage(systemSymbolName: symbol, accessibilityDescription: title)!
-        ) {
-            SettingsScrollView {
-                content
-            }
-        }
-    }
-
-    @MainActor
     @ViewBuilder
-    private var content: some View {
+    var content: some View {
         switch self {
         case .general:
             GeneralSettingsView()
@@ -82,6 +73,8 @@ enum SettingsPane: String, CaseIterable {
             ShortcutSettingsView()
         case .sync:
             SyncSettingsView()
+        case .appearance:
+            AppearanceSettingsView()
         case .beta:
             BetaSettingsView()
         case .about:
