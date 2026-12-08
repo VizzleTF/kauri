@@ -10,6 +10,7 @@
 //  Copyright © 2015-2018 Clipy Project.
 //
 
+import Carbon
 import Cocoa
 import Combine
 import Dependencies
@@ -150,7 +151,11 @@ extension MenuManager {
         if target != nil {
             NSApp.activate(ignoringOtherApps: true)
         }
-        if !menu.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil) {
+        let search = MenuSearch(menu: menu)
+        search.start()
+        let picked = menu.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        search.stop()
+        if !picked {
             pasteService.target = nil
         }
         guard let target, !target.isTerminated, NSApp.isActive else { return }
@@ -355,10 +360,12 @@ private extension MenuManager {
         }
 
         let titleWithMark = MonospacedDigitFormatter.numberedTitle(history.typedTitle, listNumber: listNumber, showsNumber: marksMenuItemsWithNumbers)
-        let menuItem = NSMenuItem(title: titleWithMark.string, action: #selector(AppDelegate.selectClipMenuItem(_:)), keyEquivalent: keyEquivalent)
+        let menuItem = SearchableMenuItem(title: titleWithMark.string, action: #selector(AppDelegate.selectClipMenuItem(_:)), keyEquivalent: keyEquivalent)
         menuItem.attributedTitle = titleWithMark
         menuItem.representedObject = history.id
         menuItem.toolTip = history.toolTip
+        menuItem.plainTitle = history.typedTitle
+        menuItem.searchText = [history.title, history.ocrText].compactMap { $0 }.joined(separator: "\n")
 
         if showsImagesInMenu || showsColorPreviewInMenu,
            let thumbnailAsset = historyDetail.thumbnailAsset,
@@ -406,10 +413,12 @@ private extension MenuManager {
 
     func makeSnippetMenuItem(_ snippet: Snippet, listNumber: Int) -> NSMenuItem {
         let titleWithMark = MonospacedDigitFormatter.numberedTitle(snippet.title.trimmedMenuTitle, listNumber: listNumber, showsNumber: marksMenuItemsWithNumbers)
-        let menuItem = NSMenuItem(title: titleWithMark.string, action: #selector(AppDelegate.selectSnippetMenuItem(_:)), keyEquivalent: "")
+        let menuItem = SearchableMenuItem(title: titleWithMark.string, action: #selector(AppDelegate.selectSnippetMenuItem(_:)), keyEquivalent: "")
         menuItem.attributedTitle = titleWithMark
         menuItem.representedObject = snippet.id
         menuItem.toolTip = snippet.toolTip
+        menuItem.plainTitle = snippet.title.trimmedMenuTitle
+        menuItem.searchText = snippet.title + "\n" + snippet.content
         menuItem.image = showsIconsInMenu ? snippetIcon : nil
 
         return menuItem
@@ -440,6 +449,127 @@ private extension MenuManager {
 private extension MenuManager {
     func firstIndexOfMenuItems() -> NSInteger {
         return startsMenuItemTitlesAtZero ? 0 : 1
+    }
+}
+
+// MARK: - Search
+/// A history clip or snippet: the menu search matches its full content.
+final class SearchableMenuItem: NSMenuItem {
+    var plainTitle = ""
+    var searchText = ""
+}
+
+/// Typing in an open hot-key menu fuzzy-searches its clips and snippets.
+///
+/// Menu tracking never hands keys to NSEvent monitors, so a Carbon handler on the event
+/// dispatcher sees raw key downs before the menu does. It takes text, Backspace and, while
+/// searching, Escape; arrows, Return and the rest stay with the menu.
+private final class MenuSearch {
+    private static let maxResults = 50
+    private let menu: NSMenu
+    private let originalItems: [NSMenuItem]
+    private let searchable: [SearchableMenuItem]
+    private let keyEquivalents: Set<String>
+    private var query = ""
+    private var handler: EventHandlerRef?
+
+    init(menu: NSMenu) {
+        self.menu = menu
+        originalItems = menu.items
+        searchable = Self.collect(menu.items)
+        keyEquivalents = Set(searchable.map(\.keyEquivalent).filter { !$0.isEmpty })
+    }
+
+    private static func collect(_ items: [NSMenuItem]) -> [SearchableMenuItem] {
+        items.flatMap { item -> [SearchableMenuItem] in
+            if let submenu = item.submenu { return collect(submenu.items) }
+            return (item as? SearchableMenuItem).map { [$0] } ?? []
+        }
+    }
+
+    func start() {
+        guard !searchable.isEmpty else { return }
+        var specs = [
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventRawKeyDown)),
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventRawKeyRepeat))
+        ]
+        let status = InstallEventHandler(GetEventDispatcherTarget(), { _, eventRef, userData in
+            guard let eventRef, let userData else { return OSStatus(eventNotHandledErr) }
+            let search = Unmanaged<MenuSearch>.fromOpaque(userData).takeUnretainedValue()
+            return search.handle(eventRef) ? noErr : OSStatus(eventNotHandledErr)
+        }, specs.count, &specs, Unmanaged.passUnretained(self).toOpaque(), &handler)
+        if status != noErr { handler = nil }
+    }
+
+    func stop() {
+        if let handler { RemoveEventHandler(handler) }
+        handler = nil
+        if !query.isEmpty {
+            query = ""
+            show(originalItems)
+        }
+    }
+
+    private func handle(_ eventRef: EventRef) -> Bool {
+        guard let event = NSEvent(eventRef: UnsafeRawPointer(eventRef)) else { return false }
+        if !event.modifierFlags.isDisjoint(with: [.command, .control]) { return false }
+        switch Int(event.keyCode) {
+        case kVK_Delete:
+            guard !query.isEmpty else { return false }
+            query.removeLast()
+            update()
+            return true
+        case kVK_Escape:
+            guard !query.isEmpty else { return false }
+            query = ""
+            update()
+            return true
+        default:
+            break
+        }
+        // arrows and function keys are private-use characters, Return and Tab are controls
+        guard let text = event.characters, !text.isEmpty,
+              text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) })
+        else { return false }
+        // before a search starts, a digit still picks its numbered clip and space stays the menu's
+        if query.isEmpty && (keyEquivalents.contains(text) || text.allSatisfy(\.isWhitespace)) { return false }
+        query += text
+        update()
+        return true
+    }
+
+    private func update() {
+        guard !query.isEmpty else {
+            show(originalItems)
+            return
+        }
+        let matches = searchable.enumerated()
+            .compactMap { offset, item in item.searchText.fuzzyMatchScore(query).map { (offset: offset, item: item, score: $0) } }
+            .sorted { $0.score != $1.score ? $0.score > $1.score : $0.offset < $1.offset }
+            .prefix(Self.maxResults)
+        let header = NSMenuItem(title: String(localized: "Search: \(query)"), action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        var items = [header]
+        if matches.isEmpty {
+            let empty = NSMenuItem(title: String(localized: "No matches"), action: nil, keyEquivalent: "")
+            empty.isEnabled = false
+            items.append(empty)
+        }
+        items += matches.map { match in
+            let item = NSMenuItem(title: match.item.plainTitle, action: match.item.action, keyEquivalent: "")
+            item.target = match.item.target
+            item.representedObject = match.item.representedObject
+            item.toolTip = match.item.toolTip
+            item.image = match.item.image
+            return item
+        }
+        show(items)
+        if items.count > 1 { menu.highlightIfPossible(items[1]) }
+    }
+
+    private func show(_ items: [NSMenuItem]) {
+        menu.removeAllItems()
+        items.forEach { menu.addItem($0) }
     }
 }
 
