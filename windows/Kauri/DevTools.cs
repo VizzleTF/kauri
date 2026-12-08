@@ -110,7 +110,7 @@ public static class DevTools
             System.Windows.Threading.Dispatcher.PushFrame(frame);
         }
         KeyWindowState.ForceActive = null;
-        MenuManager.Shared.PopUp(MenuType.Main, new Point(200, 200));
+        MenuManager.Shared.PopUp(MenuType.Main, new Native.POINT { X = 200, Y = 200 });
         Pump(400);
         var menus = Application.Current.Windows.OfType<MacMenuWindow>().ToList();
         log.Add($"menus open: {menus.Count}");

@@ -81,7 +81,7 @@ public partial class App : Application
         Kauri.Sync.SyncEngine.Shared.Start();
         _tray = new TrayIcon();
         PasteService.Shared.TrackForeground();
-        _tray.Clicked += () => menus.PopUp(MenuType.Main, MenuManager.CursorDip(), anchorBottom: true);
+        _tray.Clicked += () => menus.PopUp(MenuType.Main, MenuManager.Cursor(), anchorBottom: true);
         HotKeyService.Shared.RefusedChanged += () =>
         {
             var refused = HotKeyService.Shared.Refused;

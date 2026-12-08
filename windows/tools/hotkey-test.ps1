@@ -48,6 +48,18 @@ public static class W
         return n;
     }
 
+    /// screen rect of the first visible menu of a process
+    public static RECT MenuRect(uint pid)
+    {
+        RECT found = new RECT();
+        EnumWindows((h, l) =>
+        {
+            if (Pid(h) == pid && IsWindowVisible(h) && (GetWindowLongW(h, -20) & 0x80) != 0) { GetWindowRect(h, out found); return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
     public static IntPtr MainWindow(uint pid)
     {
         IntPtr found = IntPtr.Zero;
@@ -187,6 +199,19 @@ $log.Add("target $Target pid $appPid")
 if ($Target -ne "terminal") { Copy-Clips $appWindow }
 
 $failed = 0
+
+# The hot-key menu opens under the text caret: its body (inside a 25 px shadow margin at 100 %)
+# starts at the caret's left edge, just below it.
+function Check-Placement {
+    $caret = Get-Content $trace | Where-Object { $_ -match "caret at|no caret" } | Select-Object -Last 1
+    $r = [W]::MenuRect([uint32]$kauri.Id)
+    if ($caret -match "caret at (-?\d+),(-?\d+)-(-?\d+)") {
+        $dx = $r.Left + 25 - [int]$Matches[1]; $dy = $r.Top + 25 - [int]$Matches[3]
+        if ([math]::Abs($dx) -le 3 -and [math]::Abs($dy) -le 3) { $log.Add("placement: PASS ($caret, menu at $($r.Left),$($r.Top))") }
+        else { $script:failed++; $log.Add("placement: FAIL ($caret, menu at $($r.Left),$($r.Top))") }
+    }
+    else { $script:failed++; $log.Add("placement: FAIL, $(if ($caret) { $caret } else { 'nothing traced' })") }
+}
 foreach ($r in 1..$Rounds) {
     [W]::Click($appWindow)
     Start-Sleep -Milliseconds 500
@@ -223,6 +248,7 @@ if ($Target -eq "notepad") {
     Start-Sleep -Milliseconds 400
     [W]::HotKey(100)
     Start-Sleep -Milliseconds 800
+    Check-Placement
     [W]::Tap(0x27) # Right
     Start-Sleep -Milliseconds 150
     [W]::Tap(0x28) # Down
@@ -258,6 +284,7 @@ if ($Target -eq "terminal") {
     Start-Sleep -Milliseconds 400
     [W]::HotKey(100)
     Start-Sleep -Milliseconds 800
+    Check-Placement
     [W]::Tap(0x27) # Right
     Start-Sleep -Milliseconds 150
     [W]::Tap(0x28) # Down

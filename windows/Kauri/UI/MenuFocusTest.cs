@@ -37,8 +37,7 @@ public static class MenuFocusTest
 
             // Open the menu away from the dummy window, so the test click lands outside it.
             Native.GetWindowRect(dummyWindow, out var area);
-            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(Application.Current.Windows.Count > 0 ? Application.Current.Windows[0] : new Window());
-            MenuManager.Shared.PopUp(MenuType.Main, new Point(area.Right / dpi.DpiScaleX + 60, area.Top / dpi.DpiScaleY));
+            MenuManager.Shared.PopUp(MenuType.Main, new Native.POINT { X = area.Right + 60, Y = area.Top });
             await Task.Delay(1500);
             var menu = Application.Current.Windows.OfType<MacMenuWindow>().FirstOrDefault(w => w.IsVisible);
             bool open = menu != null;

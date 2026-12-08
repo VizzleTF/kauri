@@ -90,6 +90,62 @@ internal static partial class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT { public int X; public int Y; }
 
+    [DllImport("user32.dll")]
+    static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+
+    [DllImport("user32.dll")]
+    static extern bool GetMonitorInfoW(IntPtr monitor, ref MONITORINFO info);
+
+    [DllImport("shcore.dll")]
+    static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+
+    /// <summary>Work area (physical pixels) and scale of the monitor nearest to a point.</summary>
+    public static (RECT Work, double Scale) MonitorAt(POINT p)
+    {
+        var mon = MonitorFromPoint(p, 2 /* MONITOR_DEFAULTTONEAREST */);
+        var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        GetMonitorInfoW(mon, ref info);
+        GetDpiForMonitor(mon, 0 /* MDT_EFFECTIVE_DPI */, out var dpi, out _);
+        return (info.rcWork, dpi / 96.0);
+    }
+
+    [DllImport("user32.dll")]
+    public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
+    public const uint SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct GUITHREADINFO
+    {
+        public int cbSize;
+        public uint flags;
+        public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+        public RECT rcCaret;
+    }
+
+    [DllImport("user32.dll")]
+    static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+
+    [DllImport("user32.dll")]
+    static extern bool ClientToScreen(IntPtr hwnd, ref POINT p);
+
+    /// <summary>The system caret of a window's thread, in screen pixels; null if the app draws its own.</summary>
+    public static RECT? SystemCaret(IntPtr window)
+    {
+        var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
+        if (!GetGUIThreadInfo(GetWindowThreadProcessId(window, out _), ref info) || info.hwndCaret == IntPtr.Zero) return null;
+        var r = info.rcCaret;
+        if (r.Bottom <= r.Top) return null;
+        var tl = new POINT { X = r.Left, Y = r.Top };
+        var br = new POINT { X = r.Right, Y = r.Bottom };
+        ClientToScreen(info.hwndCaret, ref tl);
+        ClientToScreen(info.hwndCaret, ref br);
+        return new RECT { Left = tl.X, Top = tl.Y, Right = br.X, Bottom = br.Y };
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     public struct INPUT
     {
