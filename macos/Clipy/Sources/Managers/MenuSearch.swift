@@ -97,14 +97,14 @@ final class MenuSearch {
             show(originalItems)
             return
         }
-        var scored: [(offset: Int, item: SearchableMenuItem, score: Int)] = []
-        for (offset, item) in searchable.enumerated() {
+        // searchable is in menu order (newest clip first), so a stable sort keeps recency on ties
+        var scored: [(item: SearchableMenuItem, score: Int)] = []
+        for item in searchable {
             if let score = item.searchText.fuzzyMatchScore(query) {
-                scored.append((offset: offset, item: item, score: score))
+                scored.append((item: item, score: score))
             }
         }
-        scored.sort { lhs, rhs in lhs.score != rhs.score ? lhs.score > rhs.score : lhs.offset < rhs.offset }
-        let matches = scored.prefix(Self.maxResults)
+        let matches = stableSortedByScore(scored).prefix(Self.maxResults)
         let header = NSMenuItem(title: String(localized: "Search: \(query)"), action: nil, keyEquivalent: "")
         header.isEnabled = false
         var items = [header]
@@ -123,6 +123,13 @@ final class MenuSearch {
         }
         show(items)
         if items.count > 1 { menu.highlightIfPossible(items[1]) }
+    }
+
+    private func stableSortedByScore(_ scored: [(item: SearchableMenuItem, score: Int)]) -> [(item: SearchableMenuItem, score: Int)] {
+        let order = scored.indices.sorted { lhs, rhs in
+            scored[lhs].score != scored[rhs].score ? scored[lhs].score > scored[rhs].score : lhs < rhs
+        }
+        return order.map { scored[$0] }
     }
 
     private func show(_ items: [NSMenuItem]) {
