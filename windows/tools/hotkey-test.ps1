@@ -1,4 +1,4 @@
-# Usage: hotkey-test.ps1 -Exe dist\Kauri.exe -Target notepad|edge [-Rounds 5] [-Out result.txt]
+# Usage: hotkey-test.ps1 -Exe dist\Kauri.exe -Target notepad|edge|terminal [-Rounds 5] [-Out result.txt]
 # Presses the menu hot key while another app is in front, as a person does, and records for how
 # long the menu stays on screen, whether keys reach it, and whether a pick pastes into that app.
 # Exits 1 if any check fails.
@@ -23,7 +23,10 @@ public static class W
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code, uint type);
+    /// a key with its scan code, as a keyboard sends it
+    static void Key(byte vk, uint flags) { keybd_event(vk, (byte)MapVirtualKeyW(vk, 0), flags, UIntPtr.Zero); }
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
     delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
@@ -71,21 +74,21 @@ public static class W
     /// let go a little later.
     public static void HotKey(int releaseDelayMs)
     {
-        keybd_event(0x11, 0, 0, UIntPtr.Zero);
-        keybd_event(0x10, 0, 0, UIntPtr.Zero);
+        Key(0xA2, 0);
+        Key(0xA0, 0);
         System.Threading.Thread.Sleep(30);
-        keybd_event(0x56, 0, 0, UIntPtr.Zero);
+        Key(0x56, 0);
         System.Threading.Thread.Sleep(40);
-        keybd_event(0x56, 0, UP, UIntPtr.Zero);
+        Key(0x56, UP);
         System.Threading.Thread.Sleep(releaseDelayMs);
-        keybd_event(0x10, 0, UP, UIntPtr.Zero);
-        keybd_event(0x11, 0, UP, UIntPtr.Zero);
+        Key(0xA0, UP);
+        Key(0xA2, UP);
     }
 
     public static void Tap(byte vk)
     {
-        keybd_event(vk, 0, 0, UIntPtr.Zero);
-        keybd_event(vk, 0, UP, UIntPtr.Zero);
+        Key(vk, 0);
+        Key(vk, UP);
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string cls, string title);
@@ -125,36 +128,63 @@ $env:KAURI_TRACE = $trace
 
 $kauri = Start-Process -FilePath $Exe -PassThru
 Start-Sleep -Seconds 3
+Add-Type -AssemblyName System.Windows.Forms
+
+function Find-Window($proc) {
+    foreach ($p in @($proc.Id) + @(Get-Process -Name ($proc.ProcessName) -ErrorAction SilentlyContinue | ForEach-Object Id)) {
+        $h = [W]::MainWindow([uint32]$p)
+        if ($h -ne [IntPtr]::Zero) { return $h }
+    }
+    return [IntPtr]::Zero
+}
+
+# Copy two clips the way a person does, so Kauri records them.
+function Copy-Clips($window) {
+    [W]::Click($window)
+    Start-Sleep -Milliseconds 400
+    foreach ($clip in "first clip", "second clip") {
+        foreach ($keys in $clip, "^a", "^c", "{DELETE}") {
+            [System.Windows.Forms.SendKeys]::SendWait($keys)
+            Start-Sleep -Milliseconds 150
+            if ($keys -eq "^c") { $log.Add("copied: '$([W]::EditText($window))'") }
+        }
+        Start-Sleep -Milliseconds 400
+    }
+}
+
+if ($Target -eq "terminal") {
+    # a terminal has no text field to type the clips into: copy them in Notepad first
+    $pad = Start-Process notepad -PassThru
+    Start-Sleep -Seconds 3
+    Copy-Clips (Find-Window $pad)
+    Stop-Process -Id $pad.Id -Force
+    $wtDir = Join-Path $data "wt"
+    $asset = (Invoke-RestMethod https://api.github.com/repos/microsoft/terminal/releases/latest).assets | Where-Object name -like "*_x64.zip" | Select-Object -First 1
+    Invoke-WebRequest $asset.browser_download_url -OutFile "$wtDir.zip"
+    Expand-Archive "$wtDir.zip" $wtDir
+    $wtExe = (Get-ChildItem $wtDir -Recurse -Filter WindowsTerminal.exe | Select-Object -First 1).FullName
+    $log.Add("terminal $($asset.name)")
+    # the tab reads one line and saves it, so a paste shows up in a file
+    $readLine = Join-Path $data "readline.ps1"
+    $pasted = Join-Path $data "pasted.txt"
+    'param($Out)', '$line = Read-Host "paste here"', 'Set-Content -Path $Out -Value $line', 'Start-Sleep -Seconds 30' | Set-Content $readLine
+}
 
 switch ($Target) {
     "notepad" { $app = Start-Process notepad -PassThru }
+    "terminal" { $app = Start-Process $wtExe -ArgumentList "--", "pwsh", "-NoProfile", "-File", $readLine, $pasted -PassThru }
     "edge" {
         $edgeProfile = Join-Path $data "edge"
         $app = Start-Process "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" -ArgumentList "--no-first-run","--no-default-browser-check","--user-data-dir=$edgeProfile","--new-window","about:blank" -PassThru
     }
 }
 Start-Sleep -Seconds 4
-$appWindow = [IntPtr]::Zero
-foreach ($p in @($app.Id) + @(Get-Process -Name ($app.ProcessName) -ErrorAction SilentlyContinue | ForEach-Object Id)) {
-    $appWindow = [W]::MainWindow([uint32]$p)
-    if ($appWindow -ne [IntPtr]::Zero) { break }
-}
+$appWindow = Find-Window $app
 if ($appWindow -eq [IntPtr]::Zero) { throw "no window for $Target" }
 $appPid = [W]::Pid($appWindow)
 $log.Add("target $Target pid $appPid")
 
-# Copy two clips the way a person does, so Kauri records them.
-Add-Type -AssemblyName System.Windows.Forms
-[W]::Click($appWindow)
-Start-Sleep -Milliseconds 400
-foreach ($clip in "first clip", "second clip") {
-    foreach ($keys in $clip, "^a", "^c", "{DELETE}") {
-        [System.Windows.Forms.SendKeys]::SendWait($keys)
-        Start-Sleep -Milliseconds 150
-        if ($keys -eq "^c") { $log.Add("copied from target: '$([W]::EditText($appWindow))'") }
-    }
-    Start-Sleep -Milliseconds 400
-}
+if ($Target -ne "terminal") { Copy-Clips $appWindow }
 
 $failed = 0
 foreach ($r in 1..$Rounds) {
@@ -203,6 +233,23 @@ if ($Target -eq "notepad") {
     if ($null -eq $text) { $failed++; $log.Add("paste: FAIL, Notepad's text control not found") }
     elseif ($text -like "*first clip*") { $log.Add("paste: PASS ('$text')") }
     else { $failed++; $log.Add("paste: FAIL, Notepad holds '$text'") }
+}
+if ($Target -eq "terminal") {
+    [W]::Click($appWindow)
+    Start-Sleep -Milliseconds 400
+    [W]::HotKey(100)
+    Start-Sleep -Milliseconds 800
+    [W]::Tap(0x27) # Right
+    Start-Sleep -Milliseconds 150
+    [W]::Tap(0x28) # Down
+    Start-Sleep -Milliseconds 150
+    [W]::Tap(0x0D) # Enter
+    Start-Sleep -Milliseconds 1000
+    [W]::Tap(0x0D) # Enter ends Read-Host
+    Start-Sleep -Milliseconds 1500
+    $text = if (Test-Path $pasted) { (Get-Content $pasted -Raw).Trim() } else { $null }
+    if ($text -eq "first clip") { $log.Add("paste: PASS ('$text')") }
+    else { $failed++; $log.Add("paste: FAIL, the terminal read '$text'") }
 }
 $log.Add("$failed failed check(s)")
 $log.Add("--- Kauri trace ---")
