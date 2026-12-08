@@ -579,7 +579,8 @@ public sealed class MacMenuWindow : Window
         int gap = (int)Math.Round(2 * scale), w = (int)Math.Ceiling(_child.View.MenuWidth * scale);
         int x = body.Right + gap;
         int y = body.Top + (int)Math.Round((View.RowTop(index) - MacMenuView.Padding) * scale);
-        var (wa, _) = Native.MonitorAt(new Native.POINT { X = body.Right, Y = y });
+        // the menu's own monitor: its right edge already counts as the next monitor over
+        var (wa, _) = Native.MonitorAt(new Native.POINT { X = body.Left, Y = body.Top });
         if (x + w > wa.Right) x = body.Left - gap - w;
         _child.ShowAt(new Native.POINT { X = x, Y = y });
         if (selectFirst)
