@@ -34,6 +34,8 @@ public sealed class MacMenuItem
     public List<MacMenuItem>? Submenu { get; set; }
     public Action? Action { get; set; }
     public string? ToolTip { get; set; }
+    /// <summary>Full text the menu search matches against; items without it are not searched.</summary>
+    public string? SearchText { get; set; }
 
     public bool IsSelectable => !IsSeparator && !IsHeader && IsEnabled;
     public string PlainTitle => Range is { } r ? $"{r.First} - {r.Last}" : Number is int n ? $"{n}. {Title}" : Title;
@@ -364,13 +366,14 @@ public sealed class MacToolTip : ToolTip
 public sealed class MacMenuWindow : Window
 {
     public const double ShadowPad = 25;
-    public MacMenuView View { get; }
+    public MacMenuView View { get; private set; }
     readonly MacMenuWindow? _parent;
     MacMenuWindow? _child;
     int _childIndex = -1;
     bool _closing;
-    string _typeSelect = "";
-    DateTime _typeSelectTime;
+    IReadOnlyList<MacMenuItem> _allItems = Array.Empty<MacMenuItem>();
+    string _query = "";
+    const int MaxSearchResults = 50;
     readonly DispatcherTimer _submenuTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
     int _pendingSubmenu = -1;
     Point _lastMouse;
@@ -392,11 +395,12 @@ public sealed class MacMenuWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         ShowActivated = false;
 
+        _allItems = items;
         View = new MacMenuView(items, isSubmenu: parent != null, minWidth: minWidth);
         Content = BuildHost(View);
 
         View.RowHovered += OnRowHovered;
-        View.RowClicked += i => Activate(i);
+        View.RowClicked += OnRowClicked;
         _submenuTimer.Tick += (_, _) =>
         {
             _submenuTimer.Stop();
@@ -507,6 +511,8 @@ public sealed class MacMenuWindow : Window
         for (int i = 0; i < View.Items.Count; i++)
             if (View.Items[i].IsSelectable) { View.SetSelected(i); return; }
     }
+
+    void OnRowClicked(int index) => Activate(index);
 
     void OnRowHovered(int index)
     {
@@ -748,6 +754,16 @@ public sealed class MacMenuWindow : Window
         var m = Deepest;
         switch (key)
         {
+            case Key.Escape when _query.Length > 0:
+                SetQuery("");
+                return true;
+            case Key.Back:
+                if (_query.Length > 0)
+                {
+                    var info = new StringInfo(_query);
+                    SetQuery(info.SubstringByTextElements(0, info.LengthInTextElements - 1));
+                }
+                return true;
             case Key.Escape:
                 if (m._parent != null)
                 {
@@ -774,7 +790,7 @@ public sealed class MacMenuWindow : Window
                 }
                 return true;
             case Key.Enter:
-            case Key.Space when _typeSelect.Length == 0:
+            case Key.Space when _query.Length == 0:
                 if (m.View.SelectedIndex >= 0)
                 {
                     var it = m.View.Items[m.View.SelectedIndex];
@@ -784,8 +800,9 @@ public sealed class MacMenuWindow : Window
                 return true;
         }
         // Key equivalents: ⌘(Ctrl)+key, or the bare digit for numbered history items.
+        // while searching, bare digits are part of the query
         var ch = KeyChar(key);
-        if (ch != null)
+        if (ch != null && (ctrl || _query.Length == 0))
         {
             var target = FindKeyEquivalent(m, ch, ctrl);
             if (target.menu != null)
@@ -816,24 +833,75 @@ public sealed class MacMenuWindow : Window
         _ => null,
     };
 
-    /// <summary>Type-select: jump to the first item whose title starts with what was typed.</summary>
+    /// <summary>Typed text searches history and snippets (title and content) of the root menu.</summary>
     void OnText(string text)
     {
         if (char.IsControl(text[0])) return;
-        var m = Deepest;
-        if ((DateTime.Now - _typeSelectTime).TotalSeconds > 1) _typeSelect = "";
-        _typeSelectTime = DateTime.Now;
-        _typeSelect += text;
-        if (char.IsDigit(text[0]) && _typeSelect.Length == 1 && FindKeyEquivalent(m, text, false).menu != null) { _typeSelect = ""; return; }
-        for (int i = 0; i < m.View.Items.Count; i++)
+        if (_query.Length == 0 && string.IsNullOrWhiteSpace(text)) return;
+        SetQuery(_query + text);
+    }
+
+    /// <summary>Replaces the menu with the items that match <paramref name="query"/>, best first; empty restores it.</summary>
+    void SetQuery(string query)
+    {
+        _query = query;
+        CloseChild();
+        List<MacMenuItem> items;
+        if (query.Length == 0) items = _allItems.ToList();
+        else
         {
-            var it = m.View.Items[i];
-            if (it.IsSelectable && it.PlainTitle.StartsWith(_typeSelect, StringComparison.CurrentCultureIgnoreCase))
-            {
-                if (m._child != null && m._childIndex != i) m.CloseChild();
-                m.View.SetSelected(i);
-                break;
-            }
+            var found = Searchable(_allItems)
+                .Select(it => (it, score: FuzzyMatch.Score(query, it.SearchText!)))
+                .Where(r => r.score != null)
+                .OrderByDescending(r => r.score) // stable: equal scores keep the menu's order
+                .Take(MaxSearchResults)
+                .Select(r => SearchResult(r.it))
+                .ToList();
+            items = new List<MacMenuItem> { MacMenuItem.Header($"Search: {query}") };
+            if (found.Count == 0) items.Add(MacMenuItem.Header("No matches"));
+            items.AddRange(found);
         }
+        Trace?.Invoke($"search \"{query}\": {items.Count(i => i.IsSelectable)} item(s)");
+        ReplaceView(items);
+        SelectFirst();
+    }
+
+    static IEnumerable<MacMenuItem> Searchable(IEnumerable<MacMenuItem> items)
+    {
+        foreach (var it in items)
+        {
+            if (it.Submenu != null)
+                foreach (var sub in Searchable(it.Submenu)) yield return sub;
+            else if (it.SearchText != null && it.IsSelectable) yield return it;
+        }
+    }
+
+    static MacMenuItem SearchResult(MacMenuItem it) => new()
+    {
+        Title = it.Title,
+        Glyph = it.Glyph,
+        Image = it.Image,
+        ImageIsTemplate = it.ImageIsTemplate,
+        ImageSize = it.ImageSize,
+        Swatch = it.Swatch,
+        ToolTip = it.ToolTip,
+        Action = it.Action,
+    };
+
+    /// <summary>Swaps the menu body in place, keeping its top-left corner on screen.</summary>
+    void ReplaceView(IReadOnlyList<MacMenuItem> items)
+    {
+        View.RowHovered -= OnRowHovered;
+        View.RowClicked -= OnRowClicked;
+        // never narrower than the full menu, so the menu does not jump around while typing
+        View = new MacMenuView(items, minWidth: View.MenuWidth);
+        View.RowHovered += OnRowHovered;
+        View.RowClicked += OnRowClicked;
+        Content = BuildHost(View);
+        var size = MeasureBody();
+        var wa = WorkAreaAt(new Point(Left + ShadowPad, Top + ShadowPad));
+        if (size.Height > wa.Height) View.Height = wa.Height;
+        double y = Top + ShadowPad;
+        if (y + Math.Min(size.Height, wa.Height) > wa.Bottom) Top = Math.Max(wa.Top, wa.Bottom - size.Height) - ShadowPad;
     }
 }

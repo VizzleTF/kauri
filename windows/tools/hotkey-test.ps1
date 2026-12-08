@@ -233,6 +233,25 @@ if ($Target -eq "notepad") {
     if ($null -eq $text) { $failed++; $log.Add("paste: FAIL, Notepad's text control not found") }
     elseif ($text -like "*first clip*") { $log.Add("paste: PASS ('$text')") }
     else { $failed++; $log.Add("paste: FAIL, Notepad holds '$text'") }
+
+    # Typing searches history and snippets: "zzz" matches nothing and Escape clears the query
+    # without closing the menu; "scndx" then Backspace fuzzy-finds "second clip", Enter pastes it.
+    [W]::Click($appWindow)
+    Start-Sleep -Milliseconds 400
+    [W]::HotKey(100)
+    Start-Sleep -Milliseconds 800
+    foreach ($vk in 0x5A, 0x5A, 0x5A) { [W]::Tap($vk); Start-Sleep -Milliseconds 80 } # z z z
+    [W]::Tap(0x1B) # Escape
+    Start-Sleep -Milliseconds 300
+    if ([W]::MenuCount([uint32]$kauri.Id) -gt 0) { $log.Add("search escape: PASS, the menu stayed open") }
+    else { $failed++; $log.Add("search escape: FAIL, Escape closed the menu while searching") }
+    foreach ($vk in 0x53, 0x43, 0x4E, 0x44, 0x58, 0x08) { [W]::Tap($vk); Start-Sleep -Milliseconds 80 } # s c n d x Backspace
+    Start-Sleep -Milliseconds 200
+    [W]::Tap(0x0D) # Enter
+    Start-Sleep -Milliseconds 1000
+    $text = [W]::EditText($appWindow)
+    if ($text -like "*first clipsecond clip*") { $log.Add("search paste: PASS ('$text')") }
+    else { $failed++; $log.Add("search paste: FAIL, Notepad holds '$text'") }
 }
 if ($Target -eq "terminal") {
     [W]::Click($appWindow)

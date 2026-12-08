@@ -184,6 +184,7 @@ public sealed class MenuManager
             Number = S.MarksMenuItemsWithNumbers ? listNumber : null,
             KeyEquivalent = key,
             ToolTip = S.ShowsToolTipsOnMenuItems ? TextUtil.Prefix(h.Title, S.MaximumToolTipLength) : null,
+            SearchText = h.Title,
             Action = () => PasteService.Shared.PasteHistory(h.Id),
         };
         if (detail.Thumbnail is { } t)
@@ -242,6 +243,7 @@ public sealed class MenuManager
             Title = TextUtil.TrimmedMenuTitle(s.Title),
             Number = S.MarksMenuItemsWithNumbers ? listNumber : null,
             ToolTip = S.ShowsToolTipsOnMenuItems ? TextUtil.Prefix(s.Content, S.MaximumToolTipLength) : null,
+            SearchText = s.Title + "\n" + s.Content,
             Action = () => PasteService.Shared.PasteText(s.Content),
         };
         if (S.ShowsIconsInMenu)
