@@ -41,6 +41,9 @@ jobs:
         shell: pwsh
         run: |
           $env:KAURI_DATA_DIR = "$env:RUNNER_TEMP\kauri-data"
+          # park the pointer in a corner no test menu covers, so hovering does not close the submenu under test
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(0, 0)
           $p = Start-Process -FilePath dbg\Kauri.exe -ArgumentList '--menu-place-test','--out',"$env:RUNNER_TEMP\menu-place.txt" -PassThru -Wait
           Get-Content "$env:RUNNER_TEMP\menu-place.txt"
           if ($p.ExitCode -ne 0) { throw "menu placement test failed" }
