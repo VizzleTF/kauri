@@ -37,4 +37,24 @@ struct StringExtensionsTests {
 
         #expect("Clipboard title".trimmedMenuTitle == "...")
     }
+
+    @Test
+    func fuzzyMatchFindsSubstringsAndTightSubsequences() {
+        #expect("second clip".fuzzyMatchScore("scnd") != nil)
+        #expect("docker compose up".fuzzyMatchScore("dkr cmp") != nil)
+        #expect("Привет, мир".fuzzyMatchScore("МИР") != nil)
+        #expect("first clip".fuzzyMatchScore("scnd") == nil)
+        #expect(("s" + String(repeating: "x", count: 30) + "cnd").fuzzyMatchScore("scnd") == nil)
+        #expect("anything".fuzzyMatchScore("  ") == nil)
+    }
+
+    @Test
+    func fuzzyMatchRanksSubstringsAndWordStartsHigher() throws {
+        let substring = try #require("my second clip".fuzzyMatchScore("second"))
+        let subsequence = try #require("s-e-c-o-n-d".fuzzyMatchScore("second"))
+        let wordStart = try #require("clip".fuzzyMatchScore("cl"))
+        let inside = try #require("uncle".fuzzyMatchScore("cl"))
+        #expect(substring > subsequence)
+        #expect(wordStart > inside)
+    }
 }

@@ -36,10 +36,14 @@ extension NSMenu {
     private func highlightingFirstItemIfPossible(_: Any?) {
         guard let firstItem = items.first(where: { !$0.isSeparatorItem && !$0.isHidden && $0.isEnabled }) else { return }
         guard highlightedItem == nil else { return }
+        highlightIfPossible(firstItem)
+    }
 
+    /// Highlights an item of a menu that is tracking, through the same private API.
+    func highlightIfPossible(_ item: NSMenuItem) {
         let selector = NSSelectorFromString("highlightItem:")
         guard responds(to: selector) else { return }
 
-        perform(selector, with: firstItem)
+        perform(selector, with: item)
     }
 }

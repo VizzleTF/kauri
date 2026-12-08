@@ -150,7 +150,11 @@ extension MenuManager {
         if target != nil {
             NSApp.activate(ignoringOtherApps: true)
         }
-        if !menu.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil) {
+        let search = MenuSearch(menu: menu)
+        search.start()
+        let picked = menu.popUpHighlightingFirstItem(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        search.stop()
+        if !picked {
             pasteService.target = nil
         }
         guard let target, !target.isTerminated, NSApp.isActive else { return }
@@ -355,10 +359,12 @@ private extension MenuManager {
         }
 
         let titleWithMark = MonospacedDigitFormatter.numberedTitle(history.typedTitle, listNumber: listNumber, showsNumber: marksMenuItemsWithNumbers)
-        let menuItem = NSMenuItem(title: titleWithMark.string, action: #selector(AppDelegate.selectClipMenuItem(_:)), keyEquivalent: keyEquivalent)
+        let menuItem = SearchableMenuItem(title: titleWithMark.string, action: #selector(AppDelegate.selectClipMenuItem(_:)), keyEquivalent: keyEquivalent)
         menuItem.attributedTitle = titleWithMark
         menuItem.representedObject = history.id
         menuItem.toolTip = history.toolTip
+        menuItem.plainTitle = history.typedTitle
+        menuItem.searchText = [history.title, history.ocrText].compactMap { $0 }.joined(separator: "\n")
 
         if showsImagesInMenu || showsColorPreviewInMenu,
            let thumbnailAsset = historyDetail.thumbnailAsset,
@@ -406,10 +412,12 @@ private extension MenuManager {
 
     func makeSnippetMenuItem(_ snippet: Snippet, listNumber: Int) -> NSMenuItem {
         let titleWithMark = MonospacedDigitFormatter.numberedTitle(snippet.title.trimmedMenuTitle, listNumber: listNumber, showsNumber: marksMenuItemsWithNumbers)
-        let menuItem = NSMenuItem(title: titleWithMark.string, action: #selector(AppDelegate.selectSnippetMenuItem(_:)), keyEquivalent: "")
+        let menuItem = SearchableMenuItem(title: titleWithMark.string, action: #selector(AppDelegate.selectSnippetMenuItem(_:)), keyEquivalent: "")
         menuItem.attributedTitle = titleWithMark
         menuItem.representedObject = snippet.id
         menuItem.toolTip = snippet.toolTip
+        menuItem.plainTitle = snippet.title.trimmedMenuTitle
+        menuItem.searchText = snippet.title + "\n" + snippet.content
         menuItem.image = showsIconsInMenu ? snippetIcon : nil
 
         return menuItem
