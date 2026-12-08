@@ -113,7 +113,7 @@ final class MenuSearch {
             empty.isEnabled = false
             items.append(empty)
         }
-        items += matches.map { match in
+        items += matches.map { match -> NSMenuItem in
             let item = NSMenuItem(title: match.item.plainTitle, action: match.item.action, keyEquivalent: "")
             item.target = match.item.target
             item.representedObject = match.item.representedObject
