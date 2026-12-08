@@ -26,7 +26,7 @@ public sealed class MenuManager
 
     // ---------------- Popup ----------------
 
-    public void PopUp(MenuType type, Point? at = null, bool anchorBottom = false)
+    internal void PopUp(MenuType type, Native.POINT? at = null, bool anchorBottom = false)
     {
         var folders = Database.Shared.FetchFolders();
         var items = type switch
@@ -49,27 +49,73 @@ public sealed class MenuManager
         Show(items, null, false);
     }
 
-    void Show(List<MacMenuItem> items, Point? at, bool anchorBottom)
+    void Show(List<MacMenuItem> items, Native.POINT? at, bool anchorBottom)
     {
         _open?.CloseAll();
         // NSMenu with no items never appears (e.g. the snippet hot key with no snippet folders).
         if (items.Count == 0 || items.All(i => i.IsSeparator)) return;
         var fg = Native.GetForegroundWindow();
         PasteService.Shared.TargetWindow = PasteService.Shared.TargetFor(fg);
-        var p = at ?? CursorDip();
+        // like a context menu, one with no room below its point opens above it
+        var (p, above) = at is { } a ? (a, a.Y) : HotKeyAnchor(fg);
         var w = new MacMenuWindow(items);
         w.MenuClosed += () => { if (_open == w) _open = null; };
         _open = w;
         // NSMenu.popUpHighlightingFirstItem is used for hot-key menus.
-        w.ShowAt(p, anchorBottom, highlightFirst: at == null);
+        w.ShowAt(p, anchorBottom, highlightFirst: at == null, flipAbove: above);
     }
 
-    public static Point CursorDip()
+    internal static Native.POINT Cursor()
     {
         Native.GetCursorPos(out var pt);
-        double scale;
-        using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96.0;
-        return new Point(pt.X / scale, pt.Y / scale);
+        return pt;
+    }
+
+    /// <summary>Under the text caret of the window in front, else at the mouse pointer; and the y to open upward from.</summary>
+    static (Native.POINT At, int Above) HotKeyAnchor(IntPtr front)
+    {
+        var caret = Native.SystemCaret(front) ?? AutomationCaret(front);
+        MacMenuWindow.Trace?.Invoke(caret is { } r ? $"caret at {r.Left},{r.Top}-{r.Bottom}" : "no caret, at the mouse pointer");
+        if (caret is { } c) return (new Native.POINT { X = c.Left, Y = c.Bottom }, c.Top);
+        var pt = Cursor();
+        return (pt, pt.Y);
+    }
+
+    // Chromium and Firefox build their accessibility tree for the first UI Automation client that asks, which slows them down
+    static readonly HashSet<string> NoAutomationClasses = ["Chrome_WidgetWin_1", "MozillaWindowClass"];
+
+    /// <summary>The caret of apps that draw their own (Windows Terminal), through UI Automation.</summary>
+    static Native.RECT? AutomationCaret(IntPtr front)
+    {
+        if (front == IntPtr.Zero || NoAutomationClasses.Contains(Native.ClassName(front))) return null;
+        var task = Task.Run(() =>
+        {
+            var focused = System.Windows.Automation.AutomationElement.FocusedElement;
+            if (!focused.TryGetCurrentPattern(System.Windows.Automation.TextPattern.Pattern, out var pattern)) return (Rect?)null;
+            var ranges = ((System.Windows.Automation.TextPattern)pattern).GetSelection();
+            if (ranges.Length == 0) return null;
+            var rects = ranges[0].GetBoundingRectangles();
+            if (rects.Length == 0)
+            {
+                // an empty selection is the caret; terminals give it a rectangle only once it covers a character
+                var ch = ranges[0].Clone();
+                ch.ExpandToEnclosingUnit(System.Windows.Automation.Text.TextUnit.Character);
+                rects = ch.GetBoundingRectangles();
+            }
+            return rects.Length > 0 ? rects[0] : null;
+        });
+        Rect r;
+        try
+        {
+            // the app in front answers these calls and may hang: then the mouse pointer it is
+            if (!task.Wait(250) || task.Result is not { } found) return null;
+            r = found;
+        }
+        catch (AggregateException) { return null; }
+        Native.GetWindowRect(front, out var win);
+        double cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2;
+        if (cx < win.Left || cx > win.Right || cy < win.Top || cy > win.Bottom) return null;
+        return new Native.RECT { Left = (int)r.Left, Top = (int)r.Top, Right = (int)r.Right, Bottom = (int)r.Bottom };
     }
 
     // ---------------- Builders ----------------

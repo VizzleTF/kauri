@@ -458,18 +458,19 @@ public sealed class MacMenuWindow : Window
         }
     }
 
-    /// <summary>Show with the menu body's top-left at <paramref name="point"/> (DIPs), fitting the work area.</summary>
-    public void ShowAt(Point point, bool anchorBottom = false, bool highlightFirst = false, int selectIndex = -1)
+    /// <summary>
+    /// Show with the menu body's top-left at <paramref name="point"/> (screen pixels), inside the work area
+    /// of that monitor. A menu that does not fit below opens upward with its bottom at
+    /// <paramref name="flipAbove"/>, the top of the caret line; without one it moves up just enough.
+    /// </summary>
+    internal void ShowAt(Native.POINT point, bool anchorBottom = false, bool highlightFirst = false, int selectIndex = -1, int? flipAbove = null)
     {
-        var size = MeasureBody();
-        var wa = WorkAreaAt(point);
-        double x = point.X, y = anchorBottom ? point.Y - size.Height : point.Y;
-        if (x + size.Width > wa.Right) x = Math.Max(wa.Left, wa.Right - size.Width);
-        if (y + size.Height > wa.Bottom) y = Math.Max(wa.Top, wa.Bottom - size.Height);
-        if (y < wa.Top) y = wa.Top;
-        if (size.Height > wa.Height) View.Height = wa.Height;
-        Left = x - ShadowPad;
-        Top = y - ShadowPad;
+        // WPF places windows in DIPs of whichever monitor they land on, so the menu appears
+        // transparent and is moved in pixels once its window exists
+        var (_, scale) = Native.MonitorAt(point);
+        Left = point.X / scale;
+        Top = point.Y / scale;
+        Opacity = 0;
         if (_parent == null)
         {
             // Normally the menu never takes the activation: the app in front keeps the foreground
@@ -489,21 +490,36 @@ public sealed class MacMenuWindow : Window
             StartInputHooks();
         }
         else Show();
+        Place(point, anchorBottom, flipAbove);
+        Opacity = 1;
         if (highlightFirst) SelectFirst();
         else if (selectIndex >= 0) View.SetSelected(selectIndex);
     }
 
-    Size MeasureBody() => new(View.MenuWidth, View.ContentHeight);
-
-    static Rect WorkAreaAt(Point p)
+    void Place(Native.POINT point, bool anchorBottom, int? flipAbove)
     {
-        var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)p.X, (int)p.Y));
-        // Screen works in physical pixels; convert using the system DPI scale of the primary visual.
-        var src = PresentationSource.FromVisual(Application.Current.MainWindow ?? new Window());
-        double scale = 1;
-        using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96.0;
-        var wa = screen.WorkingArea;
-        return new Rect(wa.Left / scale, wa.Top / scale, wa.Width / scale, wa.Height / scale);
+        var (wa, scale) = Native.MonitorAt(point);
+        double maxHeight = (wa.Bottom - wa.Top) / scale;
+        View.Height = View.ContentHeight > maxHeight ? maxHeight : double.NaN;
+        int w = (int)Math.Ceiling(View.MenuWidth * scale);
+        int h = (int)Math.Ceiling(Math.Min(View.ContentHeight, maxHeight) * scale);
+        int x = point.X, y = anchorBottom ? point.Y - h : point.Y;
+        if (y + h > wa.Bottom && flipAbove is int above && above - h >= wa.Top) y = above - h;
+        x = Math.Max(wa.Left, Math.Min(x, wa.Right - w));
+        y = Math.Max(wa.Top, Math.Min(y, wa.Bottom - h));
+        int pad = (int)Math.Round(ShadowPad * scale);
+        var hwnd = new WindowInteropHelper(this).Handle;
+        // twice: the first move can cross onto a monitor with another DPI, which rescales the window and shifts it
+        for (int i = 0; i < 2; i++)
+            Native.SetWindowPos(hwnd, IntPtr.Zero, x - pad, y - pad, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+    }
+
+    /// <summary>The menu body without the shadow margin, in screen pixels.</summary>
+    Native.RECT BodyRect()
+    {
+        Native.GetWindowRect(new WindowInteropHelper(this).Handle, out var r);
+        int pad = (int)Math.Round(ShadowPad * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        return new Native.RECT { Left = r.Left + pad, Top = r.Top + pad, Right = r.Right - pad, Bottom = r.Bottom - pad };
     }
 
     void SelectFirst()
@@ -558,20 +574,30 @@ public sealed class MacMenuWindow : Window
         CloseChild();
         _childIndex = index;
         _child = new MacMenuWindow(item.Submenu, this) { Owner = this };
-        var bodyLeft = Left + ShadowPad;
-        var bodyTop = Top + ShadowPad;
-        var w = _child.View.MenuWidth;
-        var x = bodyLeft + View.MenuWidth + 2;
-        var y = bodyTop + View.RowTop(index) - MacMenuView.Padding;
-        var wa = WorkAreaAt(new Point(x, y));
-        if (x + w > wa.Right) x = bodyLeft - w - 2;
-        _child.ShowAt(new Point(x, y));
+        var body = BodyRect();
+        double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        int gap = (int)Math.Round(2 * scale), w = (int)Math.Ceiling(_child.View.MenuWidth * scale);
+        int x = body.Right + gap;
+        int y = body.Top + (int)Math.Round((View.RowTop(index) - MacMenuView.Padding) * scale);
+        // the menu's own monitor: its right edge already counts as the next monitor over
+        var (wa, _) = Native.MonitorAt(new Native.POINT { X = body.Left, Y = body.Top });
+        if (x + w > wa.Right) x = body.Left - gap - w;
+        _child.ShowAt(new Native.POINT { X = x, Y = y });
         if (selectFirst)
         {
             _child.SelectFirst();
             View.SetSelected(index, true);
         }
     }
+
+#if DEBUG
+    internal MacMenuWindow? OpenFirstSubmenu()
+    {
+        for (int i = 0; i < View.Items.Count; i++)
+            if (View.Items[i].Submenu is { Count: > 0 }) { OpenSubmenu(i, false); return _child; }
+        return null;
+    }
+#endif
 
     void CloseChild()
     {
@@ -898,10 +924,7 @@ public sealed class MacMenuWindow : Window
         View.RowHovered += OnRowHovered;
         View.RowClicked += OnRowClicked;
         Content = BuildHost(View);
-        var size = MeasureBody();
-        var wa = WorkAreaAt(new Point(Left + ShadowPad, Top + ShadowPad));
-        if (size.Height > wa.Height) View.Height = wa.Height;
-        double y = Top + ShadowPad;
-        if (y + Math.Min(size.Height, wa.Height) > wa.Bottom) Top = Math.Max(wa.Top, wa.Bottom - size.Height) - ShadowPad;
+        var body = BodyRect();
+        Place(new Native.POINT { X = body.Left, Y = body.Top }, false, null);
     }
 }
