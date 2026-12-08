@@ -36,6 +36,13 @@ public partial class App : Application
             UI.MenuFocusTest.Run(o > 0 && o + 1 < args.Length ? args[o + 1] : "menu-focus.txt", 5);
             return;
         }
+        if (args.Length > 0 && args[0] == "--menu-place-test")
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            int o = Array.IndexOf(args, "--out");
+            UI.MenuPlacementTest.Run(o > 0 && o + 1 < args.Length ? args[o + 1] : "menu-place.txt");
+            return;
+        }
         // Sync test mode: KAURI_SYNC_TEST_SERVER and KAURI_SYNC_TEST_WORDS join that chain.
         // No single-instance lock, clipboard monitoring, hot keys or tray icon.
         if (Environment.GetEnvironmentVariable("KAURI_SYNC_TEST_SERVER") is string testServer &&

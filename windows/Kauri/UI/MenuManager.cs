@@ -56,7 +56,8 @@ public sealed class MenuManager
         if (items.Count == 0 || items.All(i => i.IsSeparator)) return;
         var fg = Native.GetForegroundWindow();
         PasteService.Shared.TargetWindow = PasteService.Shared.TargetFor(fg);
-        var (p, above) = at is { } a ? (a, (int?)null) : HotKeyAnchor(fg);
+        // like a context menu, one with no room below its point opens above it
+        var (p, above) = at is { } a ? (a, a.Y) : HotKeyAnchor(fg);
         var w = new MacMenuWindow(items);
         w.MenuClosed += () => { if (_open == w) _open = null; };
         _open = w;

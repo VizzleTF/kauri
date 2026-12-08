@@ -278,7 +278,7 @@ public static class DevTools
     }
 
     /// <summary>Same fixtures as the reference instance on the Mac (scratch seed.sql).</summary>
-    static void Seed()
+    internal static void Seed()
     {
         if (Database.Shared.FetchHistoryDetails(true, false, 1).Count > 0) return;
         string[] items =

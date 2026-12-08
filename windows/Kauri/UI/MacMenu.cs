@@ -589,6 +589,15 @@ public sealed class MacMenuWindow : Window
         }
     }
 
+#if DEBUG
+    internal MacMenuWindow? OpenFirstSubmenu()
+    {
+        for (int i = 0; i < View.Items.Count; i++)
+            if (View.Items[i].Submenu is { Count: > 0 }) { OpenSubmenu(i, false); return _child; }
+        return null;
+    }
+#endif
+
     void CloseChild()
     {
         if (_child == null) return;
