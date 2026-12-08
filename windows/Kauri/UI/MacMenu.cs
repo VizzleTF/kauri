@@ -454,18 +454,22 @@ public sealed class MacMenuWindow : Window
         }
     }
 
-    /// <summary>Show with the menu body's top-left at <paramref name="point"/> (DIPs), fitting the work area.</summary>
+    /// <summary>
+    /// Show with the menu body's top-left at <paramref name="point"/> (physical screen pixels),
+    /// fitting the work area of that point's monitor.
+    /// </summary>
     public void ShowAt(Point point, bool anchorBottom = false, bool highlightFirst = false, int selectIndex = -1)
     {
-        var size = MeasureBody();
-        var wa = WorkAreaAt(point);
-        double x = point.X, y = anchorBottom ? point.Y - size.Height : point.Y;
-        if (x + size.Width > wa.Right) x = Math.Max(wa.Left, wa.Right - size.Width);
-        if (y + size.Height > wa.Bottom) y = Math.Max(wa.Top, wa.Bottom - size.Height);
-        if (y < wa.Top) y = wa.Top;
-        if (size.Height > wa.Height) View.Height = wa.Height;
-        Left = x - ShadowPad;
-        Top = y - ShadowPad;
+        // Monitors can differ in scale, so the menu is placed in physical pixels at the scale of
+        // the monitor it opens on; WPF's Left/Top would convert with the scale the window had before.
+        var (wa, scale) = Native.MonitorAt(point.X, point.Y);
+        double w = View.MenuWidth * scale, h = View.ContentHeight * scale;
+        if (h > wa.Height) { View.Height = wa.Height / scale; h = wa.Height; }
+        double x = point.X, y = anchorBottom ? point.Y - h : point.Y;
+        if (x + w > wa.Right) x = Math.Max(wa.Left, wa.Right - w);
+        // Like a context menu, one with no room below the pointer opens above it.
+        if (y + h > wa.Bottom) y = _parent == null && selectIndex < 0 ? point.Y - h : wa.Bottom - h;
+        y = Math.Max(wa.Top, Math.Min(y, wa.Bottom - h));
         if (_parent == null)
         {
             // Normally the menu never takes the activation: the app in front keeps the foreground
@@ -475,8 +479,8 @@ public sealed class MacMenuWindow : Window
             var front = Native.GetForegroundWindow();
             _activates = Native.IsAboveThisProcess(front);
             ShowActivated = _activates;
-            Trace?.Invoke($"show menu over {Native.Describe(front)}{(_activates ? ", elevated: taking the activation" : "")}");
-            Show();
+            Trace?.Invoke($"show menu over {Native.Describe(front)} at {x:F0},{y:F0}{(_activates ? ", elevated: taking the activation" : "")}");
+            ShowPlaced(x - ShadowPad * scale, y - ShadowPad * scale);
             if (_activates)
             {
                 Native.ForceForeground(new WindowInteropHelper(this).Handle);
@@ -484,22 +488,21 @@ public sealed class MacMenuWindow : Window
             }
             StartInputHooks();
         }
-        else Show();
+        else ShowPlaced(x - ShadowPad * scale, y - ShadowPad * scale);
         if (highlightFirst) SelectFirst();
         else if (selectIndex >= 0) View.SetSelected(selectIndex);
     }
 
-    Size MeasureBody() => new(View.MenuWidth, View.ContentHeight);
-
-    static Rect WorkAreaAt(Point p)
+    /// <summary>Shows the window with its top-left at a physical screen point.</summary>
+    void ShowPlaced(double left, double top)
     {
-        var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point((int)p.X, (int)p.Y));
-        // Screen works in physical pixels; convert using the system DPI scale of the primary visual.
-        var src = PresentationSource.FromVisual(Application.Current.MainWindow ?? new Window());
-        double scale = 1;
-        using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96.0;
-        var wa = screen.WorkingArea;
-        return new Rect(wa.Left / scale, wa.Top / scale, wa.Width / scale, wa.Height / scale);
+        var hwnd = new WindowInteropHelper(this).EnsureHandle();
+        void Move() => Native.SetWindowPos(hwnd, IntPtr.Zero, (int)Math.Round(left), (int)Math.Round(top), 0, 0,
+            Native.SWP_NOSIZE | Native.SWP_NOZORDER | Native.SWP_NOACTIVATE);
+        // moving there first gives the window that monitor's scale; the rescale can shift it, so move again
+        Move();
+        Show();
+        Move();
     }
 
     void SelectFirst()
@@ -552,13 +555,15 @@ public sealed class MacMenuWindow : Window
         CloseChild();
         _childIndex = index;
         _child = new MacMenuWindow(item.Submenu, this) { Owner = this };
-        var bodyLeft = Left + ShadowPad;
-        var bodyTop = Top + ShadowPad;
-        var w = _child.View.MenuWidth;
-        var x = bodyLeft + View.MenuWidth + 2;
-        var y = bodyTop + View.RowTop(index) - MacMenuView.Padding;
-        var wa = WorkAreaAt(new Point(x, y));
-        if (x + w > wa.Right) x = bodyLeft - w - 2;
+        Native.GetWindowRect(new WindowInteropHelper(this).Handle, out var r);
+        double s = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var bodyLeft = r.Left + ShadowPad * s;
+        var bodyTop = r.Top + ShadowPad * s;
+        var x = bodyLeft + (View.MenuWidth + 2) * s;
+        var y = bodyTop + (View.RowTop(index) - MacMenuView.Padding) * s;
+        // the submenu stays on its menu's monitor, opening to the left where the right has no room
+        var (wa, _) = Native.MonitorAt(bodyLeft, bodyTop);
+        if (x + _child.View.MenuWidth * s > wa.Right) x = bodyLeft - (_child.View.MenuWidth + 2) * s;
         _child.ShowAt(new Point(x, y));
         if (selectFirst)
         {
@@ -566,6 +571,15 @@ public sealed class MacMenuWindow : Window
             View.SetSelected(index, true);
         }
     }
+
+#if DEBUG
+    internal MacMenuWindow? OpenFirstSubmenu()
+    {
+        for (int i = 0; i < View.Items.Count; i++)
+            if (View.Items[i].Submenu is { Count: > 0 }) { OpenSubmenu(i, false); return _child; }
+        return null;
+    }
+#endif
 
     void CloseChild()
     {

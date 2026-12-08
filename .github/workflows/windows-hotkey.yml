@@ -27,3 +27,20 @@ jobs:
         with:
           name: hotkey-${{ matrix.target }}
           path: ${{ runner.temp }}/hotkey-${{ matrix.target }}.txt
+
+  menu-placement:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build (Debug, for the test modes)
+        run: dotnet build windows/Kauri -c Debug -o dbg
+      - name: Menus open at the pointer and fit the screen
+        shell: pwsh
+        run: |
+          $env:KAURI_DATA_DIR = "$env:RUNNER_TEMP\kauri-data"
+          $p = Start-Process -FilePath dbg\Kauri.exe -ArgumentList '--menu-place-test','--out',"$env:RUNNER_TEMP\menu-place.txt" -PassThru -Wait
+          Get-Content "$env:RUNNER_TEMP\menu-place.txt"
+          if ($p.ExitCode -ne 0) { throw "menu placement test failed" }

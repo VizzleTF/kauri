@@ -212,6 +212,34 @@ internal static partial class Native
     [DllImport("user32.dll")]
     public static extern bool SetCursorPos(int x, int y);
 
+    [DllImport("user32.dll")]
+    public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    public const uint SWP_NOSIZE = 0x1, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+    public const uint MONITOR_DEFAULTTONEAREST = 2;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
+
+    [DllImport("user32.dll")]
+    public static extern bool GetMonitorInfoW(IntPtr monitor, ref MONITORINFO info);
+
+    [DllImport("shcore.dll")]
+    public static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+
+    /// <summary>Work area (physical pixels) and scale of the monitor nearest to a screen point.</summary>
+    public static (System.Windows.Rect WorkArea, double Scale) MonitorAt(double x, double y)
+    {
+        var mon = MonitorFromPoint(new POINT { X = (int)Math.Round(x), Y = (int)Math.Round(y) }, MONITOR_DEFAULTTONEAREST);
+        var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        GetMonitorInfoW(mon, ref mi);
+        GetDpiForMonitor(mon, 0, out var dpi, out _); // MDT_EFFECTIVE_DPI
+        var w = mi.rcWork;
+        return (new System.Windows.Rect(w.Left, w.Top, w.Right - w.Left, w.Bottom - w.Top), dpi / 96.0);
+    }
+
     public const int WH_MOUSE_LL = 14, WH_KEYBOARD_LL = 13;
     public const int WM_KEYDOWN = 0x0100, WM_SYSKEYDOWN = 0x0104;
 

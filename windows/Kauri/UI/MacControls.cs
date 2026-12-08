@@ -529,12 +529,10 @@ public sealed class MacPopUp : Border
         }
         var w = new MacMenuWindow(items, null, popUpOwner: Window.GetWindow(this), minWidth: ActualWidth);
         var origin = PointToScreen(new Point(0, 0));
-        var src = PresentationSource.FromVisual(this);
-        var m = src?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
-        var dip = m.Transform(origin);
+        double s = VisualTreeHelper.GetDpi(this).DpiScaleY;
         // Like a WinUI ComboBox, the list opens with the selected item over the control.
-        double y = dip.Y + ActualHeight / 2 - MacMenuView.Padding - _index * MacMenuView.RowHeight - MacMenuView.RowHeight / 2;
-        w.ShowAt(new Point(dip.X, y), selectIndex: _index);
+        double y = origin.Y + (ActualHeight / 2 - MacMenuView.Padding - _index * MacMenuView.RowHeight - MacMenuView.RowHeight / 2) * s;
+        w.ShowAt(new Point(origin.X, y), selectIndex: _index);
     }
 }
 

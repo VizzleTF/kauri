@@ -56,7 +56,7 @@ public sealed class MenuManager
         if (items.Count == 0 || items.All(i => i.IsSeparator)) return;
         var fg = Native.GetForegroundWindow();
         PasteService.Shared.TargetWindow = PasteService.Shared.TargetFor(fg);
-        var p = at ?? CursorDip();
+        var p = at ?? CursorPx();
         var w = new MacMenuWindow(items);
         w.MenuClosed += () => { if (_open == w) _open = null; };
         _open = w;
@@ -64,12 +64,11 @@ public sealed class MenuManager
         w.ShowAt(p, anchorBottom, highlightFirst: at == null);
     }
 
-    public static Point CursorDip()
+    /// <summary>The pointer in physical screen pixels (the process is per-monitor DPI aware).</summary>
+    public static Point CursorPx()
     {
         Native.GetCursorPos(out var pt);
-        double scale;
-        using (var g = System.Drawing.Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96.0;
-        return new Point(pt.X / scale, pt.Y / scale);
+        return new Point(pt.X, pt.Y);
     }
 
     // ---------------- Builders ----------------
