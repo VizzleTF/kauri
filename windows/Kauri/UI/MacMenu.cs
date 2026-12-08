@@ -463,7 +463,7 @@ public sealed class MacMenuWindow : Window
     /// of that monitor. A menu that does not fit below opens upward with its bottom at
     /// <paramref name="flipAbove"/>, the top of the caret line; without one it moves up just enough.
     /// </summary>
-    public void ShowAt(Native.POINT point, bool anchorBottom = false, bool highlightFirst = false, int selectIndex = -1, int? flipAbove = null)
+    internal void ShowAt(Native.POINT point, bool anchorBottom = false, bool highlightFirst = false, int selectIndex = -1, int? flipAbove = null)
     {
         // WPF places windows in DIPs of whichever monitor they land on, so the menu appears
         // transparent and is moved in pixels once its window exists

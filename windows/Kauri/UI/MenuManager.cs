@@ -26,7 +26,7 @@ public sealed class MenuManager
 
     // ---------------- Popup ----------------
 
-    public void PopUp(MenuType type, Native.POINT? at = null, bool anchorBottom = false)
+    internal void PopUp(MenuType type, Native.POINT? at = null, bool anchorBottom = false)
     {
         var folders = Database.Shared.FetchFolders();
         var items = type switch
@@ -64,7 +64,7 @@ public sealed class MenuManager
         w.ShowAt(p, anchorBottom, highlightFirst: at == null, flipAbove: above);
     }
 
-    public static Native.POINT Cursor()
+    internal static Native.POINT Cursor()
     {
         Native.GetCursorPos(out var pt);
         return pt;
