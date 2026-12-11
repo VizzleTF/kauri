@@ -230,8 +230,9 @@ public sealed class SyncEngine
     {
         State.SyncsHistory = on;
         State.Save();
-        // clips pulled while history was off are written now
-        if (on) ApplyAll();
+        // clips pulled while history was off are written now; not ApplyAll, whose
+        // settings record still holds the old switch and would turn it back off
+        if (on) ApplyClips(State.Records.Where(e => e.Value.Kind == "clip").Select(e => (e.Key, RecordBody.Parse(e.Value.Body))).ToList());
         _ = Sync(pull: false);
     }
 

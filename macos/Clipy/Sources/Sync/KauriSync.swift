@@ -280,8 +280,14 @@ final class KauriSync: ObservableObject {
     func setSyncsHistory(_ on: Bool) {
         state.syncsHistory = on
         state.save()
-        // clips pulled while history was off are written now
-        if on { applyAll() }
+        // clips pulled while history was off are written now; not applyAll, whose
+        // settings record still holds the old switch and would turn it back off
+        if on {
+            applyClips(state.records.compactMap { entry -> (rid: String, body: RecordBody)? in
+                guard entry.value.kind == "clip", let body = try? RecordBody(json: entry.value.body) else { return nil }
+                return (rid: entry.key, body: body)
+            })
+        }
         Task { await sync(pull: false) }
     }
 
