@@ -156,7 +156,7 @@ extension AppDelegate: NSApplicationDelegate {
         firebase.configure()
         // Check Accessibility Permission
         if pastesAutomatically {
-            Accessibility.isAccessibilityEnabled(isPrompt: true)
+            requestAccessibility()
         }
 
         // Show Login Item
@@ -185,6 +185,17 @@ extension AppDelegate: NSApplicationDelegate {
     }
 }
 
+// MARK: - Accessibility
+private extension AppDelegate {
+    func requestAccessibility() {
+        guard !Accessibility.isAccessibilityEnabled(isPrompt: true), Accessibility.needsManualGrant else { return }
+        // async so the modal alert doesn't hold up the rest of the launch
+        DispatchQueue.main.async {
+            Accessibility.showAccessibilityAuthenticationAlert()
+        }
+    }
+}
+
 // MARK: - Bind
 private extension AppDelegate {
     func bind() {
@@ -192,8 +203,8 @@ private extension AppDelegate {
         $pastesAutomatically.changes()
             .filter { $0 }
             .receive(on: mainQueue)
-            .sink { _ in
-                Accessibility.isAccessibilityEnabled(isPrompt: true)
+            .sink { [weak self] _ in
+                self?.requestAccessibility()
             }
             .store(in: &cancellables)
         // Login Item
