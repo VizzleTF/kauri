@@ -57,7 +57,7 @@ enum Accessibility {
         let alert = NSAlert()
         alert.messageText = String(localized: "Please allow Accessibility")
         alert.informativeText = needsManualGrant
-            ? String(localized: "Kauri needs this to paste. macOS no longer asks for it, so add Kauri by hand: System Settings > Privacy & Security > System & App Protection Override > + > Override System Protections, then choose Kauri in Applications and restart Kauri.")
+            ? String(localized: "Kauri needs this to paste. macOS no longer asks for it, so add Kauri by hand: System Settings > Privacy & Security > System & App Protection Override > + > Override System Protections, then choose Kauri Clip in Applications and restart it.")
             : String(localized: "Allow Clipy in System Settings > Privacy & Security > Accessibility.")
         alert.addButton(withTitle: String(localized: "Open System Settings"))
         NSApp.activate(ignoringOtherApps: true)

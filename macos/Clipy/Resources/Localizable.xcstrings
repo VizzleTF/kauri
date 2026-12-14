@@ -434,18 +434,18 @@
         }
       }
     },
-    "Kauri needs this to paste. macOS no longer asks for it, so add Kauri by hand: System Settings > Privacy & Security > System & App Protection Override > + > Override System Protections, then choose Kauri in Applications and restart Kauri." : {
+    "Kauri needs this to paste. macOS no longer asks for it, so add Kauri by hand: System Settings > Privacy & Security > System & App Protection Override > + > Override System Protections, then choose Kauri Clip in Applications and restart it." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kauri needs this to paste. macOS no longer asks for it, so add Kauri by hand: System Settings > Privacy & Security > System & App Protection Override > + > Override System Protections, then choose Kauri in Applications and restart Kauri."
+            "value" : "Kauri needs this to paste. macOS no longer asks for it, so add Kauri by hand: System Settings > Privacy & Security > System & App Protection Override > + > Override System Protections, then choose Kauri Clip in Applications and restart it."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kauri нужно это разрешение для вставки. macOS больше не запрашивает его сама, добавьте Kauri вручную: Системные настройки > Конфиденциальность и безопасность > System & App Protection Override > + > Override System Protections, выберите Kauri в Программах и перезапустите Kauri."
+            "value" : "Kauri нужно это разрешение для вставки. macOS больше не запрашивает его сама, добавьте Kauri вручную: Системные настройки > Конфиденциальность и безопасность > System & App Protection Override > + > Override System Protections, выберите Kauri Clip в Программах и перезапустите его."
           }
         }
       }
