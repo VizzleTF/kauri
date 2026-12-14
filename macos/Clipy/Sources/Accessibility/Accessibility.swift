@@ -45,10 +45,20 @@ enum Accessibility {
         return false
     }
 
+    /// macOS 27.3 no longer shows the system prompt or adds the app to the list: the user adds Kauri by hand.
+    static var needsManualGrant: Bool {
+        if #available(macOS 27.3, *) {
+            return true
+        }
+        return false
+    }
+
     static func showAccessibilityAuthenticationAlert() {
         let alert = NSAlert()
         alert.messageText = String(localized: "Please allow Accessibility")
-        alert.informativeText = String(localized: "Allow Clipy in System Settings > Privacy & Security > Accessibility.")
+        alert.informativeText = needsManualGrant
+            ? String(localized: "Kauri needs this to paste. macOS no longer asks for it, so add Kauri by hand: System Settings > Privacy & Security > System & App Protection Override > + > Override System Protections, then choose Kauri in Applications and restart Kauri.")
+            : String(localized: "Allow Clipy in System Settings > Privacy & Security > Accessibility.")
         alert.addButton(withTitle: String(localized: "Open System Settings"))
         NSApp.activate(ignoringOtherApps: true)
 
@@ -61,7 +71,8 @@ enum Accessibility {
 
 private extension Accessibility {
     static func openAccessibilitySettingWindow() -> Bool {
-        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return false }
+        let pane = needsManualGrant ? "" : "?Privacy_Accessibility"
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security" + pane) else { return false }
         return NSWorkspace.shared.open(url)
     }
 }
